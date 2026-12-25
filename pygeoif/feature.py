@@ -125,7 +125,7 @@ class Feature:
     @property
     def __geo_interface__(self) -> GeoFeatureInterface:
         """Return the GeoInterface of the geometry with properties."""
-        geometry_geo = cast("GeoInterface", self._geometry.__geo_interface__)
+        geometry_geo = self._geometry.__geo_interface__
         geo_interface: GeoFeatureInterface = {
             "type": "Feature",
             "bbox": cast("Bounds", self._geometry.bounds),

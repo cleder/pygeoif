@@ -285,3 +285,20 @@ def test_empty_bounds() -> None:
     polys = geometry.MultiPolygon([])
 
     assert polys.bounds == ()
+
+
+def test_unique_keeps_first_occurrence_order_with_holes_and_lists() -> None:
+    shell = [(0, 0), (0, 4), (4, 4), (4, 0), (0, 0)]
+    hole = [(1, 1), (1, 2), (2, 2), (2, 1), (1, 1)]
+    other = [(5, 5), (5, 6), (6, 6), (5, 5)]
+
+    polygons = geometry.MultiPolygon(
+        [(shell, [hole]), (other,), (list(shell), [list(hole)]), (shell,)],
+        unique=True,
+    )
+
+    assert [polygon.coords for polygon in polygons.geoms] == [
+        (tuple(shell), (tuple(hole),)),
+        (tuple(other),),
+        (tuple(shell),),
+    ]

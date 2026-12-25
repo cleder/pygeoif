@@ -41,6 +41,7 @@ class GeoInterface(TypedDict):
 class GeoCollectionInterface(TypedDict):
     type: Literal["GeometryCollection"]
     geometries: Sequence[Union[GeoInterface, "GeoCollectionInterface"]]
+    coordinates: NotRequired[CoordinatesType | MultiCoordinatesType]
     bbox: NotRequired[Bounds]
 
 
@@ -64,12 +65,12 @@ class GeoFeatureCollectionInterface(TypedDict):
 ```python
 class GeoType(Protocol):
     @property
-    def __geo_interface__(self) -> GeoInterface: ...
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface: ...
 
 
 class GeoCollectionType(Protocol):
     @property
-    def __geo_interface__(self) -> GeoCollectionInterface: ...
+    def __geo_interface__(self) -> GeoCollectionInterface | GeoInterface: ...
 ```
 
 ## When To Use Them
@@ -97,7 +98,7 @@ print(point.wkt)
 
 - The `GeomType` literal covers only the non-collection geometry names implemented in `pygeoif`.
 - Feature-related TypedDicts live here even though feature classes themselves live in `pygeoif/feature.py`.
-- These type exports are especially useful when integrating with static type checking tools such as pyrefly, ty, zuban, or pyright, all of which are configured in `pyproject.toml` (zuban's config lives in `zuban.toml`).
+- These type exports are especially useful when integrating with static type checking tools such as pyrefly, ty, zuban, or pyright, all of which are configured in `pyproject.toml`.
 
 ## Related API
 

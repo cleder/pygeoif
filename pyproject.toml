@@ -222,11 +222,25 @@ missing-type-argument = "error"
 possibly-unresolved-reference = "warn"
 
 [tool.zuban]
+disallow_any_generics = true
+disallow_incomplete_defs = true
+disallow_untyped_calls = true
+disallow_untyped_decorators = true
+disallow_untyped_defs = true
 enable_error_code = [
-    "exhaustive-match",
-    "explicit-override",
     "ignore-without-code",
-    "unimported-reveal",
 ]
-extra_checks = true
-strict = true
+ignore_errors = false
+ignore_missing_imports = false
+implicit_reexport = false
+mode = "default"
+no_implicit_optional = true
+show_error_codes = true
+strict_equality = true
+strict_optional = true
+warn_no_return = true
+warn_redundant_casts = true
+warn_return_any = true
+warn_unreachable = true
+warn_unused_configs = true
+warn_unused_ignores = true

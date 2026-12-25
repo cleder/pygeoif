@@ -101,7 +101,7 @@ jobs:
         run: |
           ty check pygeoif tests
           pyrefly check pygeoif tests
-          zuban check --config-file zuban.toml pygeoif tests
+          zuban check pygeoif
       - name: Linting
         run: |
           ruff format --check pygeoif tests

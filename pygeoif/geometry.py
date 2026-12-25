@@ -310,7 +310,7 @@ class Point(_Geometry):
 
     @property
     @override
-    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
         geo_interface["coordinates"] = cast("PointType", tuple(self._geoms))
@@ -410,7 +410,7 @@ class LineString(_Geometry):
 
     @property
     @override
-    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
         geo_interface["coordinates"] = self.coords
@@ -619,7 +619,7 @@ class Polygon(_Geometry):
 
     @property
     @override
-    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
         coords = (self.exterior.coords, *tuple(hole.coords for hole in self.interiors))
@@ -735,7 +735,7 @@ class MultiPoint(_MultiGeometry):
             A sequence of (x, y [,z]) numeric coordinate pairs or triples.
         unique: boolean,
             when unique is true duplicates will be removed,
-            the ordering will not be preserved.
+            the first occurrence of each is kept, in the original order.
 
         Example
         -------
@@ -789,7 +789,7 @@ class MultiPoint(_MultiGeometry):
 
     @property
     @override
-    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
         coordinates = tuple(
@@ -844,7 +844,7 @@ class MultiLineString(_MultiGeometry):
             A sequence of line-like coordinate sequences.
         unique: boolean,
             when unique is true duplicates will be removed,
-            the ordering will not be preserved.
+            the first occurrence of each is kept, in the original order.
 
         Example
         -------
@@ -889,7 +889,7 @@ class MultiLineString(_MultiGeometry):
 
     @property
     @override
-    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
         coordinates = tuple(geom.coords for geom in self.geoms)
@@ -955,7 +955,7 @@ class MultiPolygon(_MultiGeometry):
             a sequence of such linear rings
         unique: boolean,
             when unique is true duplicates will be removed,
-            the ordering will not be preserved.
+            the first occurrence of each is kept, in the original order.
 
 
         Example
@@ -1010,7 +1010,7 @@ class MultiPolygon(_MultiGeometry):
 
     @property
     @override
-    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
         coords = tuple(
@@ -1141,9 +1141,7 @@ class GeometryCollection(_MultiGeometry):
 
     @property
     @override
-    def __geo_interface__(
-        self,
-    ) -> GeoInterface | GeoCollectionInterface:
+    def __geo_interface__(self) -> GeoCollectionInterface:
         """Return the geo interface of the collection."""
         return {
             "type": "GeometryCollection",

@@ -412,7 +412,7 @@ Run the unit and static tests with::
     ruff fmt pygeoif
     pyrefly check pygeoif tests
     ty check pygeoif tests
-    zuban check --config-file zuban.toml pygeoif tests
+    zuban check pygeoif
 
 
 

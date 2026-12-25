@@ -1,15 +1,9 @@
 """Test the geometry factories."""
 
-from typing import TYPE_CHECKING
-from typing import cast
-
 import pytest
 
 from pygeoif import factories
 from pygeoif import geometry
-
-if TYPE_CHECKING:
-    from pygeoif.types import GeoCollectionInterface
 
 
 def test_num_int() -> None:
@@ -568,9 +562,8 @@ class TestAsShape:
         f = geometry.GeometryCollection([p, line])
         s = factories.shape(f)
         assert f.__geo_interface__ == s.__geo_interface__
-        geo = cast("GeoCollectionInterface", f.__geo_interface__)
-        assert geo["geometries"][0] == p.__geo_interface__
-        assert geo["geometries"][1] == line.__geo_interface__
+        assert f.__geo_interface__["geometries"][0] == p.__geo_interface__
+        assert f.__geo_interface__["geometries"][1] == line.__geo_interface__
 
     def test_nongeo(self) -> None:
         with pytest.raises(AttributeError):
