@@ -15,7 +15,6 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -46,7 +45,7 @@ license-files = [
     "docs/LICENSE.rst",
 ]
 name = "pygeoif"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [project.optional-dependencies]
 complexity = [
@@ -76,7 +75,10 @@ tests = [
 ]
 typing = [
     "hypothesis",
-    "mypy",
+    "pyrefly",
+    "ty",
+    "typing_extensions",
+    "zuban",
 ]
 
 [project.readme]
@@ -104,31 +106,28 @@ max_line_length = 88
 force_single_line = true
 line_length = 88
 
-[tool.mypy]
-disallow_any_generics = true
-disallow_incomplete_defs = true
-disallow_untyped_calls = true
-disallow_untyped_decorators = true
-disallow_untyped_defs = true
-enable_error_code = [
-    "ignore-without-code",
+[tool.pyrefly]
+preset = "strict"
+project-includes = [
+    "pygeoif",
+    "tests",
 ]
-ignore_errors = false
-ignore_missing_imports = false
-implicit_reexport = false
-no_implicit_optional = true
-overrides = [
-    { disallow_untyped_defs = false, ignore_errors = true, module = "tests.*" },
-]
-show_error_codes = true
-strict_equality = true
-strict_optional = true
-warn_no_return = true
-warn_redundant_casts = true
-warn_return_any = true
-warn_unreachable = true
-warn_unused_configs = true
-warn_unused_ignores = true
+python-version = "3.11"
+
+[[tool.pyrefly.sub-config]]
+check-unannotated-defs = false
+matches = "tests/**"
+
+[tool.pyrefly.sub-config.errors]
+bad-argument-type = false
+bad-assignment = false
+bad-index = false
+implicit-any-empty-container = false
+implicit-any-parameter = false
+implicit-any-type-argument = false
+missing-argument = false
+missing-attribute = false
+missing-override-decorator = false
 
 [tool.pyright]
 exclude = [
@@ -178,6 +177,7 @@ force-single-line = true
 "tests/*.py" = [
     "ANN001",
     "ANN201",
+    "CPY001",
     "D101",
     "D102",
     "D103",
@@ -204,3 +204,28 @@ include = [
     "pygeoif*",
     "pygeoif/py.typed",
 ]
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[[tool.ty.overrides]]
+include = [
+    "tests/**",
+]
+
+[tool.ty.overrides.rules]
+all = "ignore"
+
+[tool.ty.rules]
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+
+[tool.zuban]
+enable_error_code = [
+    "exhaustive-match",
+    "explicit-override",
+    "ignore-without-code",
+    "unimported-reveal",
+]
+extra_checks = true
+strict = true

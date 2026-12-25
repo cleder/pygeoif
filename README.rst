@@ -38,7 +38,7 @@ testing with Hypothesis_.
 
 It was written to provide clean and python only geometries for fastkml_
 
-|doc| |test| |cov| |hypothesis| |black| |mypy| |openhub| |factor| |commit| |py| |implement| |latest| |conda| |license| |downloads|
+|doc| |test| |cov| |hypothesis| |black| |openhub| |factor| |commit| |py| |implement| |latest| |conda| |license| |downloads|
 
 .. |doc| image:: https://readthedocs.org/projects/pygeoif/badge/?version=latest
     :target: https://pygeoif.readthedocs.io/en/latest/?badge=latest
@@ -59,10 +59,6 @@ It was written to provide clean and python only geometries for fastkml_
 .. |black| image:: https://img.shields.io/badge/code_style-black-000000.svg
     :target: https://github.com/psf/
     :alt: Black
-
-.. |mypy| image:: https://img.shields.io/badge/type_checker-mypy-blue
-    :target: http://mypy-lang.org/
-    :alt: Mypy
 
 .. |openhub| image:: https://www.openhub.net/p/pygeoif/widgets/project_thin_badge.gif
     :target: https://www.openhub.net/p/pygeoif/
@@ -414,7 +410,9 @@ Run the unit and static tests with::
     pytest --doctest-glob="README.rst"
     ruff check pygeoif
     ruff fmt pygeoif
-    mypy pygeoif
+    pyrefly check pygeoif tests
+    ty check pygeoif tests
+    zuban check --config-file zuban.toml pygeoif tests
 
 
 

@@ -20,7 +20,6 @@
 
 import math
 import warnings
-from collections.abc import Hashable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
@@ -28,6 +27,8 @@ from typing import Any
 from typing import NoReturn
 from typing import Union
 from typing import cast
+
+from typing_extensions import override
 
 from pygeoif.exceptions import DimensionError
 from pygeoif.functions import centroid
@@ -52,7 +53,7 @@ class _Geometry:
 
     __slots__ = ("_geoms",)
 
-    _geoms: Hashable
+    _geoms: Sequence[Any]
 
     def __setattr__(self, *args: Any) -> NoReturn:  # noqa: ANN401
         msg = f"Attributes of {self.__class__.__name__} cannot be changed"
@@ -76,22 +77,24 @@ class _Geometry:
         Empty geometries are always considered as not equal.
         """
         try:
+            other_geo = cast("Any", other).__geo_interface__
+        except AttributeError:
+            return False
+        try:
+            my_geo = self.__geo_interface__
+            if "coordinates" not in my_geo or "coordinates" not in other_geo:
+                return False
             return all(
                 (
                     not self.is_empty,
-                    self.__geo_interface__["type"]
-                    == other.__geo_interface__.get(  # type: ignore [attr-defined]
-                        "type",
-                    ),
+                    my_geo["type"] == other_geo.get("type"),
                     compare_coordinates(
-                        coords=self.__geo_interface__["coordinates"],
-                        other=other.__geo_interface__.get(  # type: ignore [attr-defined]
-                            "coordinates",
-                        ),
+                        coords=my_geo["coordinates"],
+                        other=other_geo.get("coordinates"),
                     ),
                 ),
             )
-        except AttributeError:
+        except (KeyError, TypeError, AttributeError):
             return False
 
     def __bool__(self) -> bool:
@@ -160,7 +163,7 @@ class _Geometry:
         return f"{self._wkt_type}{self._wkt_inset}({self._wkt_coords})"
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         if self.is_empty:
             msg = "Empty Geometry"
             raise AttributeError(msg)
@@ -201,7 +204,7 @@ class _Geometry:
 
     @classmethod
     def _from_interface(cls, obj: GeoType) -> "_Geometry":
-        return cls._from_dict(obj.__geo_interface__)
+        return cls._from_dict(cast("GeoInterface", obj.__geo_interface__))
 
     def _prepare_hull(self) -> Iterable[Point2D]:
         msg = "Must be implemented by subclass"
@@ -235,8 +238,6 @@ class Point(_Geometry):
 
     """
 
-    _geoms: PointType
-
     def __init__(self, x: float, y: float, z: float | None = None) -> None:
         """
         Initialize a Point.
@@ -261,6 +262,7 @@ class Point(_Geometry):
         return f"{self.geom_type}{self._geoms}"
 
     @property
+    @override
     def is_empty(self) -> bool:
         """
         Return if this geometry is empty.
@@ -272,39 +274,45 @@ class Point(_Geometry):
     @property
     def x(self) -> float:
         """Return x coordinate."""
-        return self._geoms[0]
+        return cast("float", self._geoms[0])
 
     @property
     def y(self) -> float:
         """Return y coordinate."""
-        return self._geoms[1]
+        return cast("float", self._geoms[1])
 
     @property
     def z(self) -> float | None:
         """Return z coordinate."""
         if self.has_z:
-            return self._geoms[2]  # type: ignore [misc]
+            return cast("tuple[float, float, float]", self._geoms)[2]
         msg = f"The {self!r} geometry does not have z values"
         raise DimensionError(msg)
 
     @property
     def coords(self) -> tuple[PointType] | tuple[()]:
         """Return the geometry coordinates."""
-        return () if self.is_empty else (self._geoms,)
+        if self.is_empty:
+            return ()
+        point: PointType = cast("PointType", tuple(self._geoms))
+        return (point,)
 
     @property
+    @override
     def has_z(self) -> bool:
         """Return True if the geometry's coordinate sequence(s) have z values."""
         return len(self._geoms) == 3  # noqa: PLR2004
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         return " ".join(str(coordinate) for coordinate in self._geoms)
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    @override
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface."""
-        geo_interface = super().__geo_interface__
+        geo_interface = cast("GeoInterface", super().__geo_interface__)
         geo_interface["coordinates"] = cast("PointType", tuple(self._geoms))
         return geo_interface
 
@@ -314,13 +322,16 @@ class Point(_Geometry):
         return cls(*coordinates[0])
 
     @classmethod
+    @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "Point":
         cls._check_dict(geo_interface)
-        return cls(*geo_interface["coordinates"])
+        return cls(*cast("PointType", geo_interface["coordinates"]))
 
+    @override
     def _get_bounds(self) -> Bounds:
         return self.x, self.y, self.x, self.y
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         return ((self.x, self.y),)
 
@@ -338,8 +349,6 @@ class LineString(_Geometry):
         A sequence of Points
 
     """
-
-    _geoms: tuple[Point, ...]
 
     def __init__(self, coordinates: LineType) -> None:
         """
@@ -366,17 +375,20 @@ class LineString(_Geometry):
     @property
     def geoms(self) -> tuple[Point, ...]:
         """Return the underlying geometries."""
-        return self._geoms
+        return cast("tuple[Point, ...]", self._geoms)
 
     @property
     def coords(self) -> LineType:
         """Return the geometry coordinates."""
-        return cast(
-            "LineType",
-            tuple(point.coords[0] for point in self.geoms if point.coords),
+        coordinates = tuple(
+            point.coords[0]  # zuban: ignore
+            for point in self.geoms
+            if point.coords
         )
+        return cast("LineType", coordinates)
 
     @property
+    @override
     def is_empty(self) -> bool:
         """
         Return if this geometry is empty.
@@ -386,18 +398,21 @@ class LineString(_Geometry):
         return len(self._geoms) == 0
 
     @property
+    @override
     def has_z(self) -> bool | None:
         """Return True if the geometry's coordinate sequence(s) have z values."""
         return self._geoms[0].has_z if self.geoms else None
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         return ", ".join(point._wkt_coords for point in self.geoms)  # noqa: SLF001
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    @override
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface."""
-        geo_interface = super().__geo_interface__
+        geo_interface = cast("GeoInterface", super().__geo_interface__)
         geo_interface["coordinates"] = self.coords
         return geo_interface
 
@@ -409,11 +424,15 @@ class LineString(_Geometry):
     @classmethod
     def from_points(cls, *args: Point) -> "LineString":
         """Create a linestring from points."""
-        return cls(
-            cast("LineType", tuple(point.coords[0] for point in args if point.coords)),
+        coordinates = tuple(
+            point.coords[0]  # zuban: ignore
+            for point in args
+            if point.coords
         )
+        return cls(cast("LineType", coordinates))
 
     @classmethod
+    @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "LineString":
         cls._check_dict(geo_interface)
         return cls(cast("LineType", geo_interface["coordinates"]))
@@ -434,6 +453,7 @@ class LineString(_Geometry):
                 geoms.append(point)
         return tuple(geoms)
 
+    @override
     def _get_bounds(self) -> Bounds:
         """Return the X-Y bounding box."""
         xy = list(zip(*((p.x, p.y) for p in self._geoms), strict=True))
@@ -444,6 +464,7 @@ class LineString(_Geometry):
             max(xy[1]),
         )
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         return ((pt.x, pt.y) for pt in self._geoms)
 
@@ -511,8 +532,6 @@ class Polygon(_Geometry):
 
     """
 
-    _geoms: tuple[LinearRing, ...]
-
     def __init__(
         self,
         shell: LineType,
@@ -548,25 +567,22 @@ class Polygon(_Geometry):
     @property
     def exterior(self) -> LinearRing:
         """Return the exterior Linear Ring of the polygon."""
-        return self._geoms[0]
+        return cast("LinearRing", self._geoms[0])
 
     @property
     def interiors(self) -> Iterator[LinearRing]:
         """Interiors (Holes) of the polygon."""
-        yield from (
-            interior
-            for interior in self._geoms[1]  # type: ignore [attr-defined]
-            if interior
-        )
+        yield from (interior for interior in self._geoms[1] if interior)
 
     @property
+    @override
     def is_empty(self) -> bool:
         """
         Return if this geometry is empty.
 
         A polygon is empty when it does not have an exterior.
         """
-        return self._geoms[0].is_empty
+        return self.exterior.is_empty
 
     @property
     def coords(self) -> PolygonType:
@@ -586,11 +602,13 @@ class Polygon(_Geometry):
         return cast("PolygonType", (self.exterior.coords,))
 
     @property
+    @override
     def has_z(self) -> bool | None:
         """Return True if the geometry's coordinate sequence(s) have z values."""
-        return self._geoms[0].has_z
+        return self.exterior.has_z
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         ec = self.exterior._wkt_coords  # noqa: SLF001
         ic = "".join(
@@ -600,9 +618,10 @@ class Polygon(_Geometry):
         return f"({ec}){ic}"
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    @override
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface."""
-        geo_interface = super().__geo_interface__
+        geo_interface = cast("GeoInterface", super().__geo_interface__)
         coords = (self.exterior.coords, *tuple(hole.coords for hole in self.interiors))
         geo_interface["coordinates"] = coords
         return geo_interface
@@ -610,7 +629,12 @@ class Polygon(_Geometry):
     @classmethod
     def from_coordinates(cls, coordinates: PolygonType) -> "Polygon":
         """Construct a linestring from coordinates."""
-        return cls(*coordinates)
+        shell = coordinates[0]
+        holes = coordinates[1] if len(coordinates) == 2 else None  # noqa: PLR2004
+        return cls(
+            shell=shell,
+            holes=cast("Sequence[LineType] | None", holes),
+        )
 
     @classmethod
     def from_linear_rings(cls, shell: LinearRing, *args: LinearRing) -> "Polygon":
@@ -621,6 +645,7 @@ class Polygon(_Geometry):
         )
 
     @classmethod
+    @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "Polygon":
         cls._check_dict(geo_interface)
         if not geo_interface["coordinates"]:
@@ -630,9 +655,11 @@ class Polygon(_Geometry):
             holes=cast("tuple[LineType]", geo_interface["coordinates"][1:]),
         )
 
+    @override
     def _get_bounds(self) -> Bounds:
         return self.exterior._get_bounds()  # noqa: SLF001
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         return self.exterior._prepare_hull()  # noqa: SLF001
 
@@ -657,6 +684,7 @@ class _MultiGeometry(_Geometry):
         )
 
     @property
+    @override
     def has_z(self) -> bool | None:
         """Return True if any geometry of the collection have z values."""
         return any(geom.has_z for geom in self.geoms) if self._geoms else None
@@ -664,17 +692,15 @@ class _MultiGeometry(_Geometry):
     @property
     def geoms(self) -> Iterator[_Geometry]:
         """Iterate over the geometries."""
-        yield from (
-            geom
-            for geom in self._geoms  # type: ignore [attr-defined]
-            if not geom.is_empty
-        )
+        yield from (geom for geom in self._geoms if not geom.is_empty)
 
     @property
+    @override
     def is_empty(self) -> bool:
         """Return if collection is not empty and all its member are not empty."""
-        return all(geom.is_empty for geom in self._geoms)  # type: ignore [attr-defined]
+        return all(geom.is_empty for geom in self._geoms)
 
+    @override
     def _get_bounds(self) -> Bounds:
         """Return the X-Y bounding box."""
         geom_bounds = list(
@@ -698,8 +724,6 @@ class MultiPoint(_MultiGeometry):
         A sequence of Points
 
     """
-
-    _geoms: tuple[Point, ...]
 
     def __init__(self, points: Sequence[PointType], unique: bool = False) -> None:
         """
@@ -725,7 +749,15 @@ class MultiPoint(_MultiGeometry):
 
         """
         if unique:
-            points = set(points)  # type: ignore [assignment]
+            unique_points: list[PointType] = []
+            seen: set[Any] = set()
+            for point in points:
+                key = tuple(point)
+                if key in seen:
+                    continue
+                seen.add(key)
+                unique_points.append(point)
+            points = unique_points
         object.__setattr__(self, "_geoms", tuple(Point(*point) for point in points))
 
     def __len__(self) -> int:
@@ -734,17 +766,21 @@ class MultiPoint(_MultiGeometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return (
-            f"{self.geom_type}"
-            f"({tuple(geom.coords[0] for geom in self._geoms if geom.coords)})"
+        coordinates = tuple(
+            geom.coords[0]  # zuban: ignore
+            for geom in self._geoms
+            if geom.coords
         )
+        return f"{self.geom_type}({coordinates})"
 
     @property
+    @override
     def geoms(self) -> Iterator[Point]:
         """Iterate over the points."""
         yield from (cast("Point", p) for p in super().geoms)
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         return ", ".join(
             f"({point._wkt_coords})"  # noqa: SLF001
@@ -752,24 +788,35 @@ class MultiPoint(_MultiGeometry):
         )
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    @override
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface."""
-        geo_interface = super().__geo_interface__
-        geo_interface["coordinates"] = tuple(
-            geom.coords[0] for geom in self.geoms if geom.coords
+        geo_interface = cast("GeoInterface", super().__geo_interface__)
+        coordinates = tuple(
+            geom.coords[0]  # zuban: ignore
+            for geom in self.geoms
+            if geom.coords
         )
+        geo_interface["coordinates"] = cast("Sequence[PointType]", coordinates)
         return geo_interface
 
     @classmethod
     def from_points(cls, *args: Point, unique: bool = False) -> "MultiPoint":
         """Create a MultiPoint from Points."""
-        return cls([point.coords[0] for point in args if point.coords], unique=unique)
+        coordinates = [
+            point.coords[0]  # zuban: ignore
+            for point in args
+            if point.coords
+        ]
+        return cls(coordinates, unique=unique)
 
     @classmethod
+    @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "MultiPoint":
         cls._check_dict(geo_interface)
         return cls(cast("Sequence[PointType]", geo_interface["coordinates"]))
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         return ((pt.x, pt.y) for pt in self.geoms)
 
@@ -786,8 +833,6 @@ class MultiLineString(_MultiGeometry):
         A sequence of LineStrings
 
     """
-
-    _geoms: tuple[LineString, ...]
 
     def __init__(self, lines: Sequence[LineType], unique: bool = False) -> None:
         """
@@ -809,7 +854,15 @@ class MultiLineString(_MultiGeometry):
 
         """
         if unique:
-            lines = {tuple(line) for line in lines}  # type: ignore [assignment]
+            unique_lines: list[LineType] = []
+            seen: set[Any] = set()
+            for line in lines:
+                key = tuple(line)
+                if key in seen:
+                    continue
+                seen.add(key)
+                unique_lines.append(line)
+            lines = unique_lines
         object.__setattr__(self, "_geoms", tuple(LineString(line) for line in lines))
 
     def __len__(self) -> int:
@@ -821,11 +874,13 @@ class MultiLineString(_MultiGeometry):
         return f"{self.geom_type}({tuple(geom.coords for geom in self._geoms)})"
 
     @property
+    @override
     def geoms(self) -> Iterator[LineString]:
         """Iterate over the points."""
         yield from (cast("LineString", line) for line in super().geoms)
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         return ",".join(
             f"({linestring._wkt_coords})"  # noqa: SLF001
@@ -833,10 +888,12 @@ class MultiLineString(_MultiGeometry):
         )
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    @override
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface."""
-        geo_interface = super().__geo_interface__
-        geo_interface["coordinates"] = tuple(geom.coords for geom in self.geoms)
+        geo_interface = cast("GeoInterface", super().__geo_interface__)
+        coordinates = tuple(geom.coords for geom in self.geoms)
+        geo_interface["coordinates"] = cast("Sequence[LineType]", coordinates)
         return geo_interface
 
     @classmethod
@@ -849,13 +906,27 @@ class MultiLineString(_MultiGeometry):
         return cls([line.coords for line in args], unique=unique)
 
     @classmethod
+    @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "MultiLineString":
         cls._check_dict(geo_interface)
         return cls(cast("Sequence[LineType]", geo_interface["coordinates"]))
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         for geom in self.geoms:
             yield from geom._prepare_hull()  # noqa: SLF001
+
+
+def _unique_polygons(polygons: Sequence[PolygonType]) -> list[PolygonType]:
+    """Remove duplicate polygons, keeping the order of first appearance."""
+    unique: dict[tuple[tuple[tuple[float, ...], ...], ...], PolygonType] = {}
+    for polygon in polygons:
+        holes = polygon[1] if len(polygon) == 2 else ()  # noqa: PLR2004
+        key = tuple(
+            tuple(tuple(point) for point in ring) for ring in (polygon[0], *holes)
+        )
+        unique.setdefault(key, polygon)
+    return list(unique.values())
 
 
 class MultiPolygon(_MultiGeometry):
@@ -871,8 +942,6 @@ class MultiPolygon(_MultiGeometry):
         A sequence of `Polygon` instances
 
     """
-
-    _geoms: tuple[Polygon, ...]
 
     def __init__(self, polygons: Sequence[PolygonType], unique: bool = False) -> None:
         """
@@ -906,7 +975,7 @@ class MultiPolygon(_MultiGeometry):
 
         """
         if unique:
-            polygons = set(polygons)  # type: ignore [assignment]
+            polygons = _unique_polygons(polygons)
 
         object.__setattr__(
             self,
@@ -929,18 +998,21 @@ class MultiPolygon(_MultiGeometry):
         return f"{self.geom_type}({tuple(geom.coords for geom in self.geoms)})"
 
     @property
+    @override
     def geoms(self) -> Iterator[Polygon]:
         """Iterate over the points."""
         yield from (cast("Polygon", p) for p in super().geoms)
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         return ",".join(f"({poly._wkt_coords})" for poly in self.geoms)  # noqa: SLF001
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
+    @override
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface."""
-        geo_interface = super().__geo_interface__
+        geo_interface = cast("GeoInterface", super().__geo_interface__)
         coords = tuple(
             (geom.exterior.coords, *tuple(hole.coords for hole in geom.interiors))
             for geom in self.geoms
@@ -954,14 +1026,14 @@ class MultiPolygon(_MultiGeometry):
         return cls([poly.coords for poly in args], unique=unique)
 
     @classmethod
+    @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "MultiPolygon":
         cls._check_dict(geo_interface)
-        coords = tuple(
-            (poly[0], poly[1:])  # type: ignore [index]
-            for poly in geo_interface["coordinates"]
-        )
+        polygons = cast("Sequence[PolygonType]", geo_interface["coordinates"])
+        coords = tuple((poly[0], poly[1:]) for poly in polygons)
         return cls(cast("Sequence[PolygonType]", coords))
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         for geom in self.geoms:
             yield from geom._prepare_hull()  # noqa: SLF001
@@ -1008,8 +1080,6 @@ class GeometryCollection(_MultiGeometry):
 
     """
 
-    _geoms: tuple[Union[Geometry, "GeometryCollection"], ...]
-
     def __init__(
         self,
         geometries: Iterable[Union[Geometry, "GeometryCollection"]],
@@ -1024,6 +1094,7 @@ class GeometryCollection(_MultiGeometry):
         """
         object.__setattr__(self, "_geoms", tuple(geom for geom in geometries if geom))
 
+    @override
     def __eq__(self, other: object) -> bool:
         """
         Return equality between collections.
@@ -1031,27 +1102,21 @@ class GeometryCollection(_MultiGeometry):
         Types and coordinates from all contained geometries must be equal.
         """
         try:
+            other_geo = cast("Any", other).__geo_interface__
+        except AttributeError:
+            return False
+        try:
             if self.is_empty:
                 return False
-            if (
-                other.__geo_interface__.get("type")  # type: ignore [attr-defined]
-                != self.geom_type
-            ):
+            if other_geo.get("type") != self.geom_type:
                 return False
-            if len(
-                other.__geo_interface__.get(  # type: ignore [attr-defined]
-                    "geometries",
-                    [],
-                ),
-            ) != len(
-                self,
-            ):
+            if len(other_geo.get("geometries", [])) != len(self):
                 return False
-        except AttributeError:
+        except (AttributeError, TypeError, KeyError):
             return False
         return compare_geo_interface(
             first=self.__geo_interface__,
-            second=other.__geo_interface__,  # type: ignore [attr-defined]
+            second=cast("GeoCollectionInterface", other_geo),
         )
 
     def __len__(self) -> int:
@@ -1070,17 +1135,22 @@ class GeometryCollection(_MultiGeometry):
         return f"{self.geom_type}({tuple(self.geoms)})"
 
     @property
+    @override
     def _wkt_coords(self) -> str:
         return ", ".join(geom.wkt for geom in self.geoms)
 
     @property
-    def __geo_interface__(self) -> GeoCollectionInterface:  # type: ignore [override]
+    @override
+    def __geo_interface__(
+        self,
+    ) -> GeoInterface | GeoCollectionInterface:
         """Return the geo interface of the collection."""
         return {
             "type": "GeometryCollection",
             "geometries": tuple(geom.__geo_interface__ for geom in self.geoms),
         }
 
+    @override
     def _prepare_hull(self) -> Iterable[Point2D]:
         for geom in self.geoms:
             yield from geom._prepare_hull()  # noqa: SLF001

@@ -19,6 +19,7 @@
 
 import math
 from collections.abc import Iterable
+from collections.abc import Sequence
 from itertools import groupby
 from itertools import zip_longest
 from typing import cast
@@ -141,20 +142,20 @@ def compare_coordinates(
     other: float | CoordinatesType | MultiCoordinatesType,
 ) -> bool:
     """Compare two coordinate sequences."""
+    if isinstance(coords, (int, float)) and isinstance(other, (int, float)):
+        return math.isclose(a=float(coords), b=float(other))
+    if not isinstance(coords, Iterable) or not isinstance(other, Iterable):
+        return False
     try:
         return all(
-            compare_coordinates(coords=c, other=o)
-            for c, o in zip_longest(
-                coords,  # type: ignore [arg-type]
-                other,  # type: ignore [arg-type]
-                fillvalue=math.nan,
+            compare_coordinates(
+                coords=cast("float | CoordinatesType | MultiCoordinatesType", c),
+                other=cast("float | CoordinatesType | MultiCoordinatesType", o),
             )
+            for c, o in zip_longest(coords, other, fillvalue=math.nan)
         )
     except TypeError:
-        try:
-            return math.isclose(a=cast("float", coords), b=cast("float", other))
-        except TypeError:
-            return False
+        return False
 
 
 def compare_geo_interface(
@@ -163,21 +164,33 @@ def compare_geo_interface(
 ) -> bool:
     """Compare two geo interfaces."""
     try:
-        if first["type"] != second["type"]:
+        first_type = first["type"]
+        second_type = second["type"]
+        if first_type != second_type:
             return False
-        if first["type"] == "GeometryCollection":
+        if first_type == "GeometryCollection":
+            first_geometries: Sequence[GeoInterface | GeoCollectionInterface] = cast(
+                "GeoCollectionInterface",
+                first,
+            ).get("geometries", ())
+            second_geometries: Sequence[GeoInterface | GeoCollectionInterface] = cast(
+                "GeoCollectionInterface",
+                second,
+            ).get("geometries", ())
             return all(
-                compare_geo_interface(first=g1, second=g2)  # type: ignore [arg-type]
+                compare_geo_interface(first=g1, second=g2)
                 for g1, g2 in zip_longest(
-                    first["geometries"],
-                    second["geometries"],  # type: ignore [typeddict-item]
-                    fillvalue={"type": None, "coordinates": ()},
+                    first_geometries,
+                    second_geometries,
+                    fillvalue=cast(
+                        "GeoInterface | GeoCollectionInterface",
+                        {"type": "Point", "coordinates": ()},
+                    ),
                 )
             )
-        return compare_coordinates(
-            coords=first["coordinates"],
-            other=second["coordinates"],  # type: ignore [typeddict-item]
-        )
+        first_coordinates = cast("GeoInterface", first).get("coordinates", ())
+        second_coordinates = cast("GeoInterface", second).get("coordinates", ())
+        return compare_coordinates(coords=first_coordinates, other=second_coordinates)
     except KeyError:
         return False
 
@@ -210,9 +223,9 @@ def move_coordinate(
 
 
 def move_coordinates(
-    coordinates: CoordinatesType,
+    coordinates: CoordinatesType | MultiCoordinatesType,
     move_by: PointType,
-) -> CoordinatesType:
+) -> CoordinatesType | MultiCoordinatesType:
     """
     Move the coordinates recursively by the given vector.
 
@@ -230,9 +243,13 @@ def move_coordinates(
     if isinstance(coordinates[0], (int, float)):
         return move_coordinate(cast("PointType", coordinates), move_by)
     return cast(
-        "CoordinatesType",
+        "CoordinatesType | MultiCoordinatesType",
         tuple(
-            move_coordinates(cast("CoordinatesType", c), move_by) for c in coordinates
+            move_coordinates(c, move_by)
+            for c in cast(
+                "Iterable[CoordinatesType | MultiCoordinatesType]",
+                coordinates,
+            )
         ),
     )
 
@@ -246,13 +263,18 @@ def move_geo_interface(
         return {
             "type": "GeometryCollection",
             "geometries": tuple(
-                move_geo_interface(g, move_by) for g in interface["geometries"]
+                move_geo_interface(
+                    cast("GeoInterface | GeoCollectionInterface", g),
+                    move_by,
+                )
+                for g in interface.get("geometries", [])
             ),
         }
+    geometry_interface = interface
     return {
-        "type": interface["type"],
+        "type": geometry_interface["type"],
         "coordinates": move_coordinates(
-            interface["coordinates"],  # type: ignore [arg-type]
+            geometry_interface.get("coordinates", ()),
             move_by,
         ),
     }

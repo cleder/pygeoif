@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15-dev']
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15', '3.16-dev']
 
     steps:
       - uses: actions/checkout@v7
@@ -96,10 +96,12 @@ jobs:
       - name: Install dependencies
         run: |
           uv pip install --upgrade pip
-          uv pip install -e ".[typing, complexity, linting]"
+          uv pip install -e ".[typing, tests, complexity, linting]"
       - name: Typecheck
         run: |
-          mypy pygeoif tests
+          ty check pygeoif tests
+          pyrefly check pygeoif tests
+          zuban check --config-file zuban.toml pygeoif tests
       - name: Linting
         run: |
           ruff format --check pygeoif tests

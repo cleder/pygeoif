@@ -97,7 +97,7 @@ print(point.wkt)
 
 - The `GeomType` literal covers only the non-collection geometry names implemented in `pygeoif`.
 - Feature-related TypedDicts live here even though feature classes themselves live in `pygeoif/feature.py`.
-- These type exports are especially useful when integrating with static type checking tools such as mypy or pyright, both of which are configured in `pyproject.toml`.
+- These type exports are especially useful when integrating with static type checking tools such as pyrefly, ty, zuban, or pyright, all of which are configured in `pyproject.toml` (zuban's config lives in `zuban.toml`).
 
 ## Related API
 
