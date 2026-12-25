@@ -18,6 +18,7 @@
 
 import re
 from re import Pattern
+from typing import Any
 from typing import cast
 
 from pygeoif.exceptions import WKTParserError
@@ -137,7 +138,7 @@ def shape(
         if isinstance(context, dict)
         else mapping(cast("GeoType | GeoCollectionType", context))
     )
-    if not geometry:
+    if not geometry:  # ty: ignore[redundant-condition]
         msg = (  # zuban: ignore
             "Object does not implement __geo_interface__"
         )
@@ -148,10 +149,8 @@ def shape(
             cast("GeoInterface", geometry),
         )
     if geometry["type"] == "GeometryCollection":
-        geometries = [
-            shape(fi)
-            for fi in geometry["geometries"]  # ty: ignore
-        ]
+        members = cast("dict[str, Any]", geometry)
+        geometries = [shape(fi) for fi in members["geometries"]]
         return GeometryCollection(geometries)
     msg = f"[{geometry['type']} is not implemented"
     raise NotImplementedError(msg)

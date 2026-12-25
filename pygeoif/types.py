@@ -95,7 +95,7 @@ class GeoType(Protocol):
     @property
     def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
         """Return the GeoInterface or collection interface."""
-        raise NotImplementedError
+        raise NotImplementedError  # pragma: no cover
 
 
 class GeoCollectionType(Protocol):
@@ -104,7 +104,7 @@ class GeoCollectionType(Protocol):
     @property
     def __geo_interface__(self) -> GeoCollectionInterface | GeoInterface:
         """Return the collection interface or geometry interface."""
-        raise NotImplementedError
+        raise NotImplementedError  # pragma: no cover
 
 
 __all__ = [

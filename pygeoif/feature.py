@@ -178,11 +178,8 @@ class FeatureCollection:
         """Check if the geointerfaces are equal."""
         if not self._check_interface(other):
             return False
-        geo_interface = getattr(other, "__geo_interface__", None)
-        if not isinstance(geo_interface, dict):
-            return False
         features = self.__geo_interface__["features"]
-        other_features = geo_interface.get("features", [])
+        other_features = cast("Any", other).__geo_interface__.get("features", [])
         return all(
             feature_geo_interface_equals(my_interface=mine, other_interface=o)
             for mine, o in zip(features, other_features, strict=True)
