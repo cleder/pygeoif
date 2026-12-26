@@ -96,10 +96,12 @@ jobs:
       - name: Install dependencies
         run: |
           uv pip install --upgrade pip
-          uv pip install -e ".[typing, complexity, linting]"
+          uv pip install -e ".[typing, tests, complexity, linting]"
       - name: Typecheck
         run: |
-          mypy pygeoif tests
+          ty check pygeoif tests
+          pyrefly check pygeoif tests
+          zuban check pygeoif
       - name: Linting
         run: |
           ruff format --check pygeoif tests

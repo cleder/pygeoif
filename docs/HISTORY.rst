@@ -4,6 +4,7 @@ Changelog
 1.7.0 (unreleased)
 --------------------
 
+- replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
 
 
 1.6.0 (2025/10/01)

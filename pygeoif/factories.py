@@ -18,6 +18,7 @@
 
 import re
 from re import Pattern
+from typing import Any
 from typing import cast
 
 from pygeoif.exceptions import WKTParserError
@@ -132,19 +133,24 @@ def shape(
         "MultiLineString": MultiLineString,
         "MultiPolygon": MultiPolygon,
     }
-    geometry = context if isinstance(context, dict) else mapping(context)
-    if not geometry:
-        msg = (  # type: ignore [unreachable]
+    geometry = (
+        cast("GeoInterface | GeoCollectionInterface", context)
+        if isinstance(context, dict)
+        else mapping(cast("GeoType | GeoCollectionType", context))
+    )
+    if not geometry:  # ty: ignore[redundant-condition]
+        msg = (  # zuban: ignore
             "Object does not implement __geo_interface__"
         )
         raise TypeError(msg)
 
     if constructor := type_map.get(geometry["type"]):
-        return constructor._from_dict(  # type: ignore [attr-defined, no-any-return]
-            geometry,
+        return constructor._from_dict(  # zuban: ignore
+            cast("GeoInterface", geometry),
         )
     if geometry["type"] == "GeometryCollection":
-        geometries = [shape(fi) for fi in geometry["geometries"]]
+        members = cast("dict[str, Any]", geometry)
+        geometries = [shape(fi) for fi in members["geometries"]]
         return GeometryCollection(geometries)
     msg = f"[{geometry['type']} is not implemented"
     raise NotImplementedError(msg)
@@ -322,17 +328,20 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
 
     wkt = geo_str.upper().strip()
     wkt = " ".join(line.strip() for line in wkt.splitlines())
-    try:
-        wkt = wkt_regex.match(wkt).group("wkt")  # type: ignore [union-attr]
-        geometry_type = wkt_regex.match(wkt).group("type")  # type: ignore [union-attr]
-        outerstr = outer.search(wkt)
-        coordinates = outerstr.group(1)  # type: ignore [union-attr]
-    except AttributeError as exc:
+    match_ = wkt_regex.match(wkt)
+    if match_ is None:
         msg = f"Cannot parse {wkt}"
-        raise WKTParserError(msg) from exc
+        raise WKTParserError(msg)
+    wkt = match_.group("wkt")
+    geometry_type = match_.group("type")
+    outerstr = outer.search(wkt)
+    if outerstr is None:
+        msg = f"Cannot parse {wkt}"
+        raise WKTParserError(msg)
+    coordinates = outerstr.group(1)
     constructor = type_map[geometry_type]
     try:
-        return constructor(coordinates)  # type: ignore [return-value]
+        return constructor(coordinates)  # zuban: ignore
     except TypeError as exc:
         msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg) from exc

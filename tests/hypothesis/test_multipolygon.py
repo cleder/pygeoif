@@ -1,6 +1,8 @@
 """Test MultiPolygons with Hypothesis."""
 
 from hypothesis import given
+from hypothesis.strategies import lists
+from hypothesis.strategies import sampled_from
 
 from pygeoif import geometry
 from pygeoif.factories import force_2d
@@ -9,6 +11,12 @@ from pygeoif.factories import from_wkt
 from pygeoif.factories import shape
 from pygeoif.hypothesis.strategies import epsg4326
 from pygeoif.hypothesis.strategies import multi_polygons
+
+SHELLS = [
+    ((0, 0), (0, 1), (1, 1), (0, 0)),
+    ((2, 2), (2, 3), (3, 3), (2, 2)),
+    ((4, 4), (4, 5), (5, 5), (4, 4)),
+]
 
 
 @given(multi_polygons(srs=epsg4326))
@@ -51,3 +59,10 @@ def test_convex_hull_bounds(multi_poly: geometry.MultiPolygon) -> None:
     """
     assert multi_poly.convex_hull
     assert multi_poly.convex_hull.bounds == multi_poly.bounds
+
+
+@given(lists(sampled_from(SHELLS), min_size=1))
+def test_unique_property(shells: list[tuple[tuple[int, int], ...]]) -> None:
+    polygons = geometry.MultiPolygon([(shell,) for shell in shells], unique=True)
+
+    assert [p.exterior.coords for p in polygons.geoms] == list(dict.fromkeys(shells))
