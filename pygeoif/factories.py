@@ -53,11 +53,17 @@ wkt_regex: Pattern[str] = re.compile(
     ),
     flags=re.IGNORECASE,
 )
+header: Pattern[str] = re.compile(r"[A-Z]+\s*(?:(?:Z|M|ZM)\s*)?")
 outer: Pattern[str] = re.compile(r"\((.+)\)")
-inner: Pattern[str] = re.compile(r"\([^)]*\)")
-mpre: Pattern[str] = re.compile(r"\(\((.+?)\)\)")
-# a "+" may only start a number or an exponent
-stray_plus: Pattern[str] = re.compile(r"(?<![ (,E])\+|\+(?![\d.])")
+# The patterns below describe the structure of the coordinates, so that the parsers
+# can not silently skip any part of the input. A "ring" has no nested parentheses.
+ring: Pattern[str] = re.compile(r"\([^()]*\)")
+polygon_group: Pattern[str] = re.compile(
+    rf"\(\s*{ring.pattern}(?:\s*,\s*{ring.pattern})*\s*\)",
+)
+# lists of items which have been replaced by a "#", a character not valid in WKT
+item_list: Pattern[str] = re.compile(r"\s*#\s*(?:,\s*#\s*)*")
+point_item: Pattern[str] = re.compile(rf"\s*{ring.pattern}\s*|[^()]*")
 
 
 def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
@@ -226,10 +232,16 @@ def _shell_holes_from_wkt_coords(
     return exterior, interiors
 
 
+def _check_list_of(item: Pattern[str], coordinates: str) -> None:
+    """Check that the coordinates are a comma separated list of items."""
+    if "#" in coordinates or not item_list.fullmatch(item.sub("#", coordinates)):
+        msg = f"Cannot parse {coordinates}"
+        raise WKTParserError(msg)
+
+
 def _polygon_from_wkt_coordinates(coordinates: str) -> Polygon:
-    coords = [
-        interior.strip("()").split(",") for interior in inner.findall(coordinates)
-    ]
+    _check_list_of(ring, coordinates)
+    coords = [interior.strip("()").split(",") for interior in ring.findall(coordinates)]
     interior, exteriors = _shell_holes_from_wkt_coords(coords)
     return Polygon(
         shell=interior,
@@ -238,13 +250,18 @@ def _polygon_from_wkt_coordinates(coordinates: str) -> Polygon:
 
 
 def _multipoint_from_wkt_coordinates(coordinates: str) -> MultiPoint:
-    coords = [coord.strip().strip("()") for coord in coordinates.split(",")]
+    items = coordinates.split(",")
+    if not all(point_item.fullmatch(item) for item in items):
+        msg = f"Cannot parse {coordinates}"
+        raise WKTParserError(msg)
+    coords = [item.strip().strip("()") for item in items]
     return MultiPoint(
         [cast("PointType", tuple(num(c) for c in coord.split())) for coord in coords],
     )
 
 
 def _multiline_from_wkt_coordinates(coordinates: str) -> MultiLineString:
+    _check_list_of(ring, coordinates)
     coords = [
         cast(
             "LineType",
@@ -253,21 +270,16 @@ def _multiline_from_wkt_coordinates(coordinates: str) -> MultiLineString:
                 for coord in lines.strip("()").split(",")
             ],
         )
-        for lines in inner.findall(coordinates)
+        for lines in ring.findall(coordinates)
     ]
     return MultiLineString(coords)
 
 
 def _multipolygon_from_wkt_coordinates(coordinates: str) -> MultiPolygon:
+    _check_list_of(polygon_group, coordinates)
     polygons: list[PolygonType] = []
-    m = mpre.split(coordinates)
-    for polygon in m:
-        if not polygon.strip(", "):
-            continue
-        coords = [
-            interior.strip("()").split(",")
-            for interior in inner.findall(f"({polygon})")
-        ]
+    for polygon in polygon_group.findall(coordinates):
+        coords = [interior.strip("()").split(",") for interior in ring.findall(polygon)]
         interior, exteriors = _shell_holes_from_wkt_coords(coords)
         if exteriors:
             polygons.append(cast("PolygonType", [interior, exteriors]))
@@ -316,12 +328,18 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
 
 
 def _outer_coordinates(wkt: str) -> str:
-    """Return the content of the outermost parentheses, rejecting stray plus signs."""
-    msg = f"Cannot parse {wkt}"
-    if stray_plus.search(wkt):
-        raise WKTParserError(msg)
+    """
+    Return the content of the outermost parentheses.
+
+    Only a dimension tag may precede them and nothing may follow them.
+    """
     outerstr = outer.search(wkt)
-    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
+    if (
+        outerstr is None
+        or outerstr.end() != len(wkt)
+        or not header.fullmatch(wkt, 0, outerstr.start())
+    ):
+        msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg)
     return outerstr.group(1)
 

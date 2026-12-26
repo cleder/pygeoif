@@ -9,6 +9,10 @@ Changelog
 - ``from_wkt`` raises ``WKTParserError`` for all invalid coordinate values,
   including the ones which raised ``DimensionError``, ``ValueError``,
   ``OverflowError`` or ``IndexError`` before.
+- ``from_wkt`` rejects text which it silently ignored before, such as anything
+  between rings or after the closing parenthesis, and unbalanced parentheses.
+- fix ``from_wkt`` failing on, or merging the polygons of, a ``MULTIPOLYGON``
+  with spaces between parentheses.
 
 
 1.6.0 (2025/10/01)
