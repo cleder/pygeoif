@@ -521,6 +521,37 @@ class TestWKT:
         with pytest.raises(factories.WKTParserError):
             factories.from_wkt("POLYGON (1 2)")
 
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT (1 2)-",
+            "POINT E (1 2)",
+            "POINTLESS (1 2)",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0) 1 (0 0, 1 0, 1 1, 0 0))",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0) (0 0, 1 0, 1 1, 0 0))",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0), ((0 0, 1 0, 1 1, 0 0))",
+            "MULTIPOINT ((1 2), (3 4)",
+            "MULTIPOINT (((1 2)), (3 4))",
+            "MULTILINESTRING ((0 0, 1 1) 1, (2 2, 3 3))",
+            "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)) 1, ((2 2, 2 3, 3 3, 2 2)))",
+        ],
+    )
+    def test_wkt_malformed_structure(self, wkt: str) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
+
+    def test_wkt_multipolygon_with_spaced_parentheses(self) -> None:
+        polygons = factories.from_wkt(
+            "MULTIPOLYGON ( ((0 0, 1 0, 1 1, 0 0) ), ((2 2, 2 3, 3 3, 2 2) ) )",
+        )
+
+        assert polygons == geometry.MultiPolygon(
+            [
+                (((0, 0), (1, 0), (1, 1), (0, 0)),),
+                (((2, 2), (2, 3), (3, 3), (2, 2)),),
+            ],
+        )
+
     def test_wkt_mixed_dimensions(self) -> None:
         with pytest.raises(factories.WKTParserError):
             factories.from_wkt("LINESTRING (1 1, 2 2 2)")

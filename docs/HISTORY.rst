@@ -9,6 +9,10 @@ Changelog
 - ``from_wkt`` raises ``WKTParserError`` for all invalid coordinate values,
   including the ones which raised ``DimensionError``, ``ValueError``,
   ``OverflowError`` or ``IndexError`` before.
+- ``from_wkt`` rejects text which it silently ignored before, such as anything
+  between rings or after the closing parenthesis, and unbalanced parentheses.
+- fix ``from_wkt`` failing on, or merging the polygons of, a ``MULTIPOLYGON``
+  with spaces between parentheses.
 - handle empty feature collections: ``FeatureCollection.bounds`` returns ``()``,
   its ``__geo_interface__`` has no ``bbox``, and comparing requires the other
   interface to have ``features``.
