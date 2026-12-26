@@ -3,6 +3,7 @@
 import itertools
 import math
 import random
+from decimal import Decimal
 
 import pytest
 
@@ -451,3 +452,22 @@ def test_compare_neq_empty_geo_interface() -> None:
     }
 
     assert compare_geo_interface(geo_if, {}) is False
+
+
+def test_compare_coordinates_decimal() -> None:
+    assert compare_coordinates((Decimal(1), Decimal(2)), (Decimal(1), Decimal(2)))
+    assert not compare_coordinates((Decimal(1),), (Decimal(2),))
+    assert not compare_coordinates((1, 2), 1)
+
+
+def test_compare_geo_interface_extra_empty_point() -> None:
+    empty = {"type": "Point", "coordinates": ()}
+    first = {"type": "GeometryCollection", "geometries": ()}
+    second = {"type": "GeometryCollection", "geometries": (empty,)}
+
+    assert not compare_geo_interface(first, second)
+
+
+@pytest.mark.parametrize("geom_type", ["Point", "GeometryCollection"])
+def test_compare_geo_interface_missing_members(geom_type: str) -> None:
+    assert not compare_geo_interface({"type": geom_type}, {"type": geom_type})

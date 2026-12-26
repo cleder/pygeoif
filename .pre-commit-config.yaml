@@ -1,4 +1,7 @@
 ---
+
+ci:
+  skip: [ty]
 repos:
   - repo: meta
     hooks:
@@ -21,6 +24,7 @@ repos:
         args: ['--django']
       - id: no-commit-to-branch
       - id: pretty-format-json
+        args: ['--autofix']
       - id: requirements-txt-fixer
       - id: trailing-whitespace
   - repo: https://github.com/MarcoGorelli/absolufy-imports
@@ -39,12 +43,22 @@ repos:
         exclude: ^docs/
         additional_dependencies:
           - flake8-cognitive-complexity
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.3.1
+  - repo: https://github.com/facebook/pyrefly-pre-commit
+    rev: 1.1.1
     hooks:
-      - id: mypy
+      - id: pyrefly-check
+        name: Pyrefly (type checking)
+        pass_filenames: false
         additional_dependencies:
           - hypothesis
+          - more_itertools
+          - pytest
+          - typing_extensions
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
+    hooks:
+      - id: ty
+        args: [--extra=tests]
   - repo: https://github.com/abravalheri/validate-pyproject
     rev: '0.26'
     hooks:

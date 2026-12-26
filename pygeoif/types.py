@@ -21,7 +21,7 @@ from typing import Any
 from typing import Literal
 from typing import Union
 
-from typing_extensions import NotRequired
+from typing_extensions import NotRequired  # noqa: UP035
 from typing_extensions import Protocol
 from typing_extensions import TypedDict  # for Python <3.11 with (Not)Required
 
@@ -66,6 +66,7 @@ class GeoCollectionInterface(TypedDict):
 
     type: Literal["GeometryCollection"]
     geometries: Sequence[Union[GeoInterface, "GeoCollectionInterface"]]
+    coordinates: NotRequired[CoordinatesType | MultiCoordinatesType]
     bbox: NotRequired[Bounds]
 
 
@@ -92,16 +93,18 @@ class GeoType(Protocol):
     """Any compatible type that implements the __geo_interface__."""
 
     @property
-    def __geo_interface__(self) -> GeoInterface:
-        """Return the GeoInterface."""
+    def __geo_interface__(self) -> GeoInterface | GeoCollectionInterface:
+        """Return the GeoInterface or collection interface."""
+        raise NotImplementedError  # pragma: no cover
 
 
 class GeoCollectionType(Protocol):
     """Any compatible type that implements the __geo_interface__."""
 
     @property
-    def __geo_interface__(self) -> GeoCollectionInterface:
-        """Return the GeoInterface."""
+    def __geo_interface__(self) -> GeoCollectionInterface | GeoInterface:
+        """Return the collection interface or geometry interface."""
+        raise NotImplementedError  # pragma: no cover
 
 
 __all__ = [

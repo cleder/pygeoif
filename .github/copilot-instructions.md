@@ -93,7 +93,7 @@ To implement a new feature (e.g., a new Geometry type):
 - **Geo Interface**: All geometries and features **must** implement the `__geo_interface__` property returning a GeoJSON-compatible dictionary.
 - **Pure Python**: Do **not** introduce C extensions or heavy dependencies. The library must remain "Shapely ultralight".
 - **Testing**: All new logic **must** be tested with `hypothesis`.
-- **Typing**: All code **must** pass `mypy` strict checks. Use `cast` where necessary for dynamic dictionary returns.
+- **Typing**: All code **must** pass `pyrefly`, `ty`, and `zuban` strict checks. Use `cast` where necessary for dynamic dictionary returns.
 
 ## 5. Example Prompt Usage
 
