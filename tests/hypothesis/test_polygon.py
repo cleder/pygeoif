@@ -4,6 +4,7 @@ import pytest
 from hypothesis import HealthCheck
 from hypothesis import given
 from hypothesis import settings
+from hypothesis.strategies import integers
 
 from pygeoif import geometry
 from pygeoif.factories import force_2d
@@ -62,3 +63,19 @@ def test_interiors(poly: geometry.Polygon) -> None:
 def test_no_interiors(poly: geometry.Polygon) -> None:
     """Test that the strategy generates Polygons without interiors."""
     assert not tuple(poly.interiors)
+
+
+@given(polygons(srs=epsg4326))
+def test_from_coordinates(polygon: geometry.Polygon) -> None:
+    assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+
+
+@given(polygons(srs=epsg4326), integers(min_value=3, max_value=6))
+def test_from_coordinates_too_many_elements(
+    polygon: geometry.Polygon,
+    length: int,
+) -> None:
+    coordinates = (polygon.exterior.coords,) * length
+
+    with pytest.raises(TypeError):
+        geometry.Polygon.from_coordinates(coordinates)  # type: ignore [arg-type]

@@ -629,12 +629,7 @@ class Polygon(_Geometry):
     @classmethod
     def from_coordinates(cls, coordinates: PolygonType) -> "Polygon":
         """Construct a linestring from coordinates."""
-        shell = coordinates[0]
-        holes = coordinates[1] if len(coordinates) == 2 else None  # noqa: PLR2004
-        return cls(
-            shell=shell,
-            holes=cast("Sequence[LineType] | None", holes),
-        )
+        return cls(*cast("tuple[LineType, Sequence[LineType]]", coordinates))
 
     @classmethod
     def from_linear_rings(cls, shell: LinearRing, *args: LinearRing) -> "Polygon":

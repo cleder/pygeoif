@@ -20,6 +20,7 @@
 
 from collections.abc import Generator
 from collections.abc import Iterator
+from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 from typing import cast
@@ -93,7 +94,7 @@ class Feature:
     def __eq__(self, other: object) -> bool:
         """Check if the geointerfaces are equal."""
         geo_interface = getattr(other, "__geo_interface__", None)
-        if not isinstance(geo_interface, dict) or not geo_interface.get("geometry"):
+        if not isinstance(geo_interface, Mapping) or not geo_interface.get("geometry"):
             return False
         return feature_geo_interface_equals(
             my_interface=self.__geo_interface__,
@@ -226,7 +227,7 @@ class FeatureCollection:
 
     def _check_interface(self, other: object) -> bool:
         geo_interface = getattr(other, "__geo_interface__", None)
-        if not isinstance(geo_interface, dict):
+        if not isinstance(geo_interface, Mapping):
             return False
         return self.__geo_interface__["type"] == geo_interface.get("type") and len(
             self.__geo_interface__["features"],
