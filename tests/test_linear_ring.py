@@ -1,5 +1,6 @@
 """Test LinearRing."""
 
+import math
 from unittest import mock
 
 import pytest
@@ -189,6 +190,47 @@ def test_centroid_valid() -> None:
     line = geometry.LinearRing([(0, 0), (4, 0), (4, 2), (0, 2)])
 
     assert line.centroid == geometry.Point(2, 1)
+
+
+def test_centroid_valid_far_from_the_origin() -> None:
+    # a valid ring must not lose its centroid to a large false easting/northing
+    for exponent in range(13):
+        offset = 10.0**exponent
+        line = geometry.LinearRing(
+            [
+                (offset, offset),
+                (offset + 4, offset),
+                (offset + 4, offset + 2),
+                (offset, offset + 2),
+            ],
+        )
+
+        center = line.centroid
+
+        assert center
+        tolerance = 32 * math.ulp(offset + 10)
+        assert math.isclose(center.x, offset + 2, rel_tol=0, abs_tol=tolerance)
+        assert math.isclose(center.y, offset + 1, rel_tol=0, abs_tol=tolerance)
+
+
+def test_centroid_thin_ring_far_from_the_origin() -> None:
+    # a 10 m long, 1 mm thick wall in a metre based projected coordinate system
+    offset = 10_000.0
+    line = geometry.LinearRing(
+        [
+            (offset, offset),
+            (offset + 10, offset),
+            (offset + 10, offset + 0.001),
+            (offset, offset + 0.001),
+        ],
+    )
+
+    center = line.centroid
+
+    assert center
+    tolerance = 32 * math.ulp(offset + 10)
+    assert math.isclose(center.x, offset + 5, rel_tol=0, abs_tol=tolerance)
+    assert math.isclose(center.y, offset + 0.0005, rel_tol=0, abs_tol=tolerance)
 
 
 def test_empty() -> None:
