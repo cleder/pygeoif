@@ -22,6 +22,7 @@ Changelog
 - rewrite the WKT parser using structural pattern matching.
 - ``from_wkt`` rejects more malformed input, such as mismatched nesting in
   ``MULTIPOINT``.
+- fix ``from_wkt`` taking quadratic time to reject malformed input (#398).
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
 
 

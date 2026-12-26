@@ -1,5 +1,7 @@
 """Test the geometry factories."""
 
+import time
+
 import pytest
 
 from pygeoif import factories
@@ -284,6 +286,20 @@ class TestWKT:
 
         assert spaced == compact
         assert len(list(spaced.geoms)) == 2
+
+    @pytest.mark.parametrize(
+        "unit",
+        ["((", "(", "( ", "(A", "(1", "(,", "(((1"],
+    )
+    def test_wkt_malformed_is_rejected_quickly(self, unit) -> None:
+        # takes many seconds if the parsing time is quadratic in the input length
+        wkt = "POLYGON " + unit * (65_536 // len(unit))
+        start = time.perf_counter()
+
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
+
+        assert time.perf_counter() - start < 2
 
     @pytest.mark.parametrize(
         "wkt",
