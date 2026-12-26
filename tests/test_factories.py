@@ -252,7 +252,7 @@ class TestWKT:
     # valid and supported WKTs
     wkt_ok = [
         "POINT(6 10)",
-        "POINT M (1 1 80)",
+        "POINT Z (1 1 80)",
         "LINESTRING(3 4,10 50,20 25)",
         "LINESTRING (30 10, 10 30, 40 40)",
         (
@@ -270,6 +270,7 @@ class TestWKT:
 
     # these are valid WKTs but not supported
     wkt_fail = [
+        "POINT M (1 1 80)",
         "POINT ZM (1 1 5 60)",
         "POINT EMPTY",
         "MULTIPOLYGON EMPTY",
@@ -286,6 +287,60 @@ class TestWKT:
 
         assert spaced == compact
         assert len(list(spaced.geoms)) == 2
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT M (1 2)",
+            "POINT M (1 2 3)",
+            "POINTM(1 2 3)",
+            "POINT ZM (1 2 3)",
+            "LINESTRING M (1 2 3, 4 5 6)",
+            "GEOMETRYCOLLECTION M (POINT (1 2 3))",
+            "GEOMETRYCOLLECTION (POINT ZM (1 2 3))",
+        ],
+    )
+    def test_wkt_m_values_are_rejected(self, wkt) -> None:
+        with pytest.raises(factories.WKTParserError, match="M values"):
+            factories.from_wkt(wkt)
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT Z (1 2)",
+            "LINESTRING Z (1 2, 3 4)",
+            "POLYGON Z ((0 0 1, 1 0 1, 1 1 1), (0 0, 1 0, 1 1))",
+            "MULTIPOINT Z (1 2 3, 4 5)",
+            "MULTILINESTRING Z ((1 2, 3 4), (1 2 3, 4 5 6))",
+            "MULTIPOLYGON Z (((0 0, 1 0, 1 1)))",
+            "GEOMETRYCOLLECTION Z (POINT (1 2))",
+            "GEOMETRYCOLLECTION Z (GEOMETRYCOLLECTION (POINT (1 2)))",
+        ],
+    )
+    def test_wkt_z_requires_three_coordinates(self, wkt) -> None:
+        with pytest.raises(factories.WKTParserError, match="three coordinates"):
+            factories.from_wkt(wkt)
+
+    @pytest.mark.parametrize(
+        "geom",
+        [
+            geometry.MultiPoint([(1, 2), (3, 4, 5)]),
+            geometry.MultiLineString([[(1, 2), (3, 4)], [(1, 2, 3), (4, 5, 6)]]),
+            geometry.Polygon(
+                [(0, 0, 1), (9, 0, 1), (9, 9, 1)],
+                [[(1, 1), (2, 1), (2, 2)]],
+            ),
+            geometry.MultiPolygon(
+                [([(0, 0), (9, 0), (9, 9)],), ([(0, 0, 1), (9, 0, 1), (9, 9, 1)],)],
+            ),
+            geometry.GeometryCollection(
+                [geometry.Point(1, 2), geometry.Point(1, 2, 3)],
+            ),
+        ],
+    )
+    def test_wkt_mixed_dimensions_roundtrip(self, geom) -> None:
+        assert " Z " not in geom.wkt.split("(")[0]
+        assert factories.from_wkt(geom.wkt) == geom
 
     @pytest.mark.parametrize("blank", [" ", "\t", "\n", "\r\n", "\f", "\v", " \t "])
     def test_wkt_any_whitespace(self, blank) -> None:
