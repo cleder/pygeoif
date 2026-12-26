@@ -3,7 +3,9 @@
 import itertools
 import math
 import random
+from collections.abc import Sequence
 from decimal import Decimal
+from typing import NoReturn
 
 import pytest
 
@@ -106,6 +108,32 @@ def test_signed_area_circle_ish() -> None:
             assert 3.0 * r**2 < area1 < 3.2 * r**2
         if steps > 30:
             assert 3.1 * r**2 < area1 < 3.2 * r**2
+
+
+def test_centroid_empty() -> None:
+    center, area = centroid([])
+
+    assert math.isnan(center[0])
+    assert math.isnan(center[1])
+    assert area == 0
+
+
+def test_centroid_empty_sequence_with_ambiguous_truthiness() -> None:
+    class EmptySequence(Sequence[tuple[float, float]]):
+        def __getitem__(self, index: object) -> NoReturn:
+            raise IndexError(index)  # pragma: no cover
+
+        def __len__(self) -> int:
+            return 0
+
+        def __bool__(self) -> bool:
+            raise AssertionError  # pragma: no cover
+
+    center, area = centroid(EmptySequence())
+
+    assert math.isnan(center[0])
+    assert math.isnan(center[1])
+    assert area == 0
 
 
 def test_signed_area_crescent_ish() -> None:
