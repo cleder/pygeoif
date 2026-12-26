@@ -500,10 +500,26 @@ class TestWKT:
         with pytest.raises(factories.WKTParserError):
             factories.from_wkt(f"POINT ({number} 1)")
 
-    @pytest.mark.parametrize("wkt", ["POINT (1 2)+", "POINT +(1 2)"])
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT (1 2)+",
+            "POINT +(1 2)",
+            "POINT (1 2) +1",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0)+)",
+            "POLYGON (+++ (0 0, 1 0, 1 1, 0 0))",
+            "MULTILINESTRING ((0 0, 1 1)+(2 2, 3 3))",
+            "MULTILINESTRING (+)",
+            "POLYGON (+)",
+        ],
+    )
     def test_wkt_sign_outside_coordinates(self, wkt: str) -> None:
         with pytest.raises(factories.WKTParserError):
             factories.from_wkt(wkt)
+
+    def test_wkt_missing_ring_parentheses(self) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt("POLYGON (1 2)")
 
     def test_wkt_mixed_dimensions(self) -> None:
         with pytest.raises(factories.WKTParserError):

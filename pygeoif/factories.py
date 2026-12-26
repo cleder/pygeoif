@@ -56,6 +56,8 @@ wkt_regex: Pattern[str] = re.compile(
 outer: Pattern[str] = re.compile(r"\((.+)\)")
 inner: Pattern[str] = re.compile(r"\([^)]*\)")
 mpre: Pattern[str] = re.compile(r"\(\((.+?)\)\)")
+# a "+" may only start a number or an exponent
+stray_plus: Pattern[str] = re.compile(r"(?<![ (,E])\+|\+(?![\d.])")
 
 
 def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
@@ -314,9 +316,13 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
 
 
 def _outer_coordinates(wkt: str) -> str:
-    """Return the content of the outermost parentheses."""
+    """Return the content of the outermost parentheses, rejecting stray plus signs."""
     outerstr = outer.search(wkt)
-    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
+    if (
+        outerstr is None
+        or stray_plus.search(wkt)
+        or "+" in wkt.replace(outerstr.group(0), "")
+    ):
         msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg)
     return outerstr.group(1)
@@ -347,7 +353,7 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
     constructor = type_map[geometry_type]
     try:
         return constructor(coordinates)  # zuban: ignore
-    except (TypeError, ValueError, OverflowError) as exc:
+    except (TypeError, ValueError, OverflowError, IndexError) as exc:
         msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg) from exc
 
