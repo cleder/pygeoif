@@ -51,6 +51,7 @@ repos:
         pass_filenames: false
         additional_dependencies:
           - hypothesis
+          - lark
           - more_itertools
           - pytest
           - typing_extensions
