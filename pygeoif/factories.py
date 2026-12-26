@@ -338,7 +338,9 @@ def _outer_coordinates(wkt: str, geometry_type: str) -> str:
     outerstr = outer.search(wkt)
     if outerstr is None or outerstr.end() != len(wkt):
         raise WKTParserError(msg)
-    if not dimension_tag.fullmatch(wkt, len(geometry_type), outerstr.start()):
+    # not fullmatch(wkt, pos, endpos): GraalPy rejects an empty range
+    tag = wkt.partition("(")[0].removeprefix(geometry_type)
+    if not dimension_tag.fullmatch(tag):
         raise WKTParserError(msg)
     return outerstr.group(1)
 
