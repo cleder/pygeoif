@@ -1,13 +1,19 @@
 """Test Feature and FeatureCollection."""
 
+import json
 import unittest
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import cast
 
 import pytest
+from hypothesis import example
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif import feature
 from pygeoif import geometry
+from pygeoif.hypothesis.strategies import points
 
 if TYPE_CHECKING:
     from pygeoif.types import GeoFeatureInterface
@@ -207,8 +213,58 @@ class TestFeature:
 
         assert fc.bounds == (0, 1, 3, 4)
 
+    def test_empty_featurecollection_bounds(self) -> None:
+        assert feature.FeatureCollection([]).bounds == ()
+
+    def test_empty_featurecollection_geo_interface(self) -> None:
+        collection = feature.FeatureCollection([])
+
+        assert collection.__geo_interface__ == {
+            "type": "FeatureCollection",
+            "features": (),
+        }
+        assert json.loads(json.dumps(collection.__geo_interface__)) == {
+            "type": "FeatureCollection",
+            "features": [],
+        }
+
+    def test_empty_featurecollection_equality(self) -> None:
+        collection = feature.FeatureCollection([])
+
+        assert collection == feature.FeatureCollection(())
+        assert collection == unittest.mock.Mock(
+            __geo_interface__={"type": "FeatureCollection", "features": []},
+        )
+        assert collection != self.fc
+        assert self.fc != collection
+
+    @pytest.mark.parametrize(
+        "interface",
+        [{}, {"type": "FeatureCollection"}, {"type": "Feature", "features": []}],
+    )
+    def test_empty_featurecollection_invalid_interface(
+        self,
+        interface: dict[str, object],
+    ) -> None:
+        assert feature.FeatureCollection([]) != unittest.mock.Mock(
+            __geo_interface__=interface,
+        )
+
 
 def test_not_equal_to_feature_without_geometry() -> None:
     interface = cast("GeoFeatureInterface", {"type": "Feature", "properties": {}})
 
     assert not feature.feature_geo_interface_equals(interface, interface)
+
+
+@given(st.lists(points(), max_size=10))
+@example([])
+def test_featurecollection_json_roundtrip(geometries: list[geometry.Point]) -> None:
+    collection = feature.FeatureCollection(
+        [feature.Feature(point, feature_id=i) for i, point in enumerate(geometries)],
+    )
+    interface = json.loads(json.dumps(collection.__geo_interface__))
+
+    assert collection == SimpleNamespace(__geo_interface__=interface)
+    assert len(interface["features"]) == len(geometries)
+    assert ("bbox" in interface) == bool(geometries)

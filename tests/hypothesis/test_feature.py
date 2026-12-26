@@ -1,12 +1,14 @@
 """Test Feature and FeatureCollection with Hypothesis."""
 
 from types import MappingProxyType
+from types import SimpleNamespace
 
 from hypothesis import given
 from hypothesis.strategies import SearchStrategy
 from hypothesis.strategies import dictionaries
 from hypothesis.strategies import integers
 from hypothesis.strategies import lists
+from hypothesis.strategies import none
 from hypothesis.strategies import text
 
 from pygeoif import feature
@@ -42,3 +44,14 @@ def test_feature_collection_eq_non_dict_mapping(
     collection = feature.FeatureCollection(members)
 
     assert collection == ReadOnlyGeoInterface(collection)
+
+
+@given(dictionaries(text().filter(lambda key: key != "features"), none() | text()))
+def test_empty_collection_rejects_interface_without_features(
+    members: dict[str, str | None],
+) -> None:
+    other = SimpleNamespace(
+        __geo_interface__={**members, "type": "FeatureCollection"},
+    )
+
+    assert feature.FeatureCollection([]) != other
