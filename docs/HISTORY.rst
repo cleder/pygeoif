@@ -19,6 +19,11 @@ Changelog
 - handle empty feature collections: ``FeatureCollection.bounds`` returns ``()``,
   its ``__geo_interface__`` has no ``bbox``, and comparing requires the other
   interface to have ``features``.
+- rewrite the WKT parser using structural pattern matching.
+- ``from_wkt`` rejects more malformed input, such as mismatched nesting in
+  ``MULTIPOINT``.
+- fix ``from_wkt`` taking quadratic time to reject malformed input (#398).
+- remove ``split_wkt_components`` from ``pygeoif.factories``.
 
 
 1.6.0 (2025/10/01)

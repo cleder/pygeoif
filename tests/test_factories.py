@@ -1,5 +1,7 @@
 """Test the geometry factories."""
 
+import time
+
 import pytest
 
 from pygeoif import factories
@@ -246,16 +248,6 @@ def test_box_cw() -> None:
     }
 
 
-def test_shell_holes_from_wkt_coords() -> None:
-    shell, holes = factories._shell_holes_from_wkt_coords(
-        [
-            ["0 0", "10 20", "30 40", "0 0"],  # type: ignore
-        ],
-    )
-    assert holes is None
-    assert shell == [(0.0, 0.0), (10.0, 20.0), (30.0, 40.0), (0.0, 0.0)]
-
-
 class TestWKT:
     # valid and supported WKTs
     wkt_ok = [
@@ -283,6 +275,80 @@ class TestWKT:
         "MULTIPOLYGON EMPTY",
         "TIN (((0 0 0, 0 0 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 1 0, 0 0 0)))",
     ]
+
+    def test_multipolygon_blanks_between_parentheses(self) -> None:
+        spaced = factories.from_wkt(
+            "MULTIPOLYGON ( ( (0 0, 9 0, 9 9, 0 0) ), ( (1 1, 2 1, 2 2, 1 1) ) )",
+        )
+        compact = factories.from_wkt(
+            "MULTIPOLYGON (((0 0, 9 0, 9 9, 0 0)), ((1 1, 2 1, 2 2, 1 1)))",
+        )
+
+        assert spaced == compact
+        assert len(list(spaced.geoms)) == 2
+
+    @pytest.mark.parametrize(
+        "unit",
+        ["((", "(", "( ", "(A", "(1", "(,", "(((1"],
+    )
+    def test_wkt_malformed_is_rejected_quickly(self, unit) -> None:
+        # takes many seconds if the parsing time is quadratic in the input length
+        wkt = "POLYGON " + unit * (65_536 // len(unit))
+        start = time.perf_counter()
+
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
+
+        assert time.perf_counter() - start < 2
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT (1 2",
+            "POINT (1 2))",
+            "LINESTRING (0 0, 1 1",
+            "POLYGON ((0 0, 1 1, 1 0)",
+            "POINT(1 2) (3 4)",
+            "POINT (1 2) Z",
+            "POINT (1 2), POINT (3 4)",
+            "POLYGON ((0 0, 1 1, 1 0)) GARBAGE)",
+            "POINT((1 2))",
+            "LINESTRING ((0 0, 1 1))",
+            "POLYGON (0 0, 1 1, 1 0)",
+            "MULTILINESTRING (0 0, 1 1)",
+            "MULTILINESTRING ((0 0, 1 1), 2 2)",
+            "MULTIPOINT ((1 2, 3 4))",
+            "MULTIPOINT (((1 2)))",
+            "MULTIPOLYGON ((0 0, 1 1, 1 0))",
+            "MULTIPOLYGON (((0 0, 1 1, 1 0)), 2 2)",
+            "POINT (1)",
+            "POINT (1 2 3 4)",
+            "POINT (1, 2)",
+            "POINT (A B)",
+            "POINT (NAN NAN)",
+            "POINT (1E999 0)",
+            "POINT (++1 2)",
+            "POINT (1-2 3)",
+            "LINESTRING (0 0, 1 2 0)",
+            "POINT ()",
+            "LINESTRING (0 0,, 1 1)",
+            "LINESTRING (0 0, 1 1,)",
+            "POLYGON (())",
+            "MULTIPOINT (1 2,)",
+            "GEOMETRYCOLLECTION (POINT (1 2),)",
+            "",
+            "(1 2)",
+            "POINT",
+            "POINT 1 2",
+            "POINTS (1 2)",
+            "SRID=4326 POINT (1 2)",
+            "GEOMETRYCOLLECTION (POINT (1 2), FOO)",
+            "GEOMETRYCOLLECTION ((1 2))",
+        ],
+    )
+    def test_wkt_malformed(self, wkt) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
 
     def test_point(self) -> None:
         p = factories.from_wkt("POINT (0.0 1.0)")
