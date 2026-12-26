@@ -53,7 +53,8 @@ wkt_regex: Pattern[str] = re.compile(
     ),
     flags=re.IGNORECASE,
 )
-header: Pattern[str] = re.compile(r"[A-Z]+\s*(?:(?:Z|M|ZM)\s*)?")
+# what may stand between the geometry type and the opening parenthesis
+dimension_tag: Pattern[str] = re.compile(r"\s*(?:(?:Z|M|ZM)\s*)?")
 outer: Pattern[str] = re.compile(r"\((.+)\)")
 # The patterns below describe the structure of the coordinates, so that the parsers
 # can not silently skip any part of the input. A "ring" has no nested parentheses.
@@ -327,19 +328,17 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
     return GeometryCollection(geometries)
 
 
-def _outer_coordinates(wkt: str) -> str:
+def _outer_coordinates(wkt: str, geometry_type: str) -> str:
     """
     Return the content of the outermost parentheses.
 
     Only a dimension tag may precede them and nothing may follow them.
     """
+    msg = f"Cannot parse {wkt}"
     outerstr = outer.search(wkt)
-    if (
-        outerstr is None
-        or outerstr.end() != len(wkt)
-        or not header.fullmatch(wkt, 0, outerstr.start())
-    ):
-        msg = f"Cannot parse {wkt}"
+    if outerstr is None or outerstr.end() != len(wkt):
+        raise WKTParserError(msg)
+    if not dimension_tag.fullmatch(wkt, len(geometry_type), outerstr.start()):
         raise WKTParserError(msg)
     return outerstr.group(1)
 
@@ -365,7 +364,7 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
         raise WKTParserError(msg)
     wkt = match_.group("wkt")
     geometry_type = match_.group("type")
-    coordinates = _outer_coordinates(wkt)
+    coordinates = _outer_coordinates(wkt, geometry_type)
     constructor = type_map[geometry_type]
     try:
         return constructor(coordinates)  # zuban: ignore
