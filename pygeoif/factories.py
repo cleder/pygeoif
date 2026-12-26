@@ -313,6 +313,15 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
     return GeometryCollection(geometries)
 
 
+def _outer_coordinates(wkt: str) -> str:
+    """Return the content of the outermost parentheses."""
+    outerstr = outer.search(wkt)
+    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
+        msg = f"Cannot parse {wkt}"
+        raise WKTParserError(msg)
+    return outerstr.group(1)
+
+
 def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
     """Create a geometry from its WKT representation."""
     type_map = {
@@ -334,11 +343,7 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
         raise WKTParserError(msg)
     wkt = match_.group("wkt")
     geometry_type = match_.group("type")
-    outerstr = outer.search(wkt)
-    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
-        msg = f"Cannot parse {wkt}"
-        raise WKTParserError(msg)
-    coordinates = outerstr.group(1)
+    coordinates = _outer_coordinates(wkt)
     constructor = type_map[geometry_type]
     try:
         return constructor(coordinates)  # zuban: ignore
