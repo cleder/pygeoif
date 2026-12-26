@@ -20,6 +20,7 @@
 
 from collections.abc import Generator
 from collections.abc import Iterator
+from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
 from typing import cast
@@ -29,6 +30,7 @@ from pygeoif.geometry import Geometry
 from pygeoif.types import Bounds
 from pygeoif.types import GeoFeatureCollectionInterface
 from pygeoif.types import GeoFeatureInterface
+from pygeoif.types import GeoInterface
 
 
 def feature_geo_interface_equals(
@@ -36,17 +38,19 @@ def feature_geo_interface_equals(
     other_interface: GeoFeatureInterface,
 ) -> bool:
     """Check if my interface is the same as the other interface."""
+    my_geometry = cast("GeoInterface | None", my_interface.get("geometry"))
+    other_geometry = cast("GeoInterface | None", other_interface.get("geometry"))
+    if my_geometry is None or other_geometry is None:
+        return False
     return all(
         [
             my_interface.get("id") == other_interface.get("id"),
             my_interface["type"] == other_interface.get("type"),
-            my_interface["properties"] == other_interface.get("properties"),
-            my_interface["geometry"]["type"] == other_interface["geometry"].get("type"),
+            my_interface.get("properties", {}) == other_interface.get("properties", {}),
+            my_geometry["type"] == other_geometry.get("type"),
             compare_coordinates(
-                coords=my_interface["geometry"]["coordinates"],
-                other=other_interface["geometry"].get(
-                    "coordinates",
-                ),
+                coords=my_geometry["coordinates"],
+                other=other_geometry.get("coordinates"),
             ),
         ],
     )
@@ -89,16 +93,12 @@ class Feature:
 
     def __eq__(self, other: object) -> bool:
         """Check if the geointerfaces are equal."""
-        try:
-            if not other.__geo_interface__.get(  # type: ignore [attr-defined]
-                "geometry",
-            ):
-                return False
-        except AttributeError:
+        geo_interface = getattr(other, "__geo_interface__", None)
+        if not isinstance(geo_interface, Mapping) or not geo_interface.get("geometry"):
             return False
         return feature_geo_interface_equals(
             my_interface=self.__geo_interface__,
-            other_interface=other.__geo_interface__,  # type: ignore [attr-defined]
+            other_interface=cast("GeoFeatureInterface", geo_interface),
         )
 
     def __repr__(self) -> str:
@@ -126,10 +126,11 @@ class Feature:
     @property
     def __geo_interface__(self) -> GeoFeatureInterface:
         """Return the GeoInterface of the geometry with properties."""
+        geometry_geo = self._geometry.__geo_interface__
         geo_interface: GeoFeatureInterface = {
             "type": "Feature",
             "bbox": cast("Bounds", self._geometry.bounds),
-            "geometry": self._geometry.__geo_interface__,
+            "geometry": geometry_geo,
             "properties": self._properties,
         }
         if self._feature_id is not None:
@@ -176,15 +177,13 @@ class FeatureCollection:
 
     def __eq__(self, other: object) -> bool:
         """Check if the geointerfaces are equal."""
-        return self._check_interface(other) and all(
-            (
-                feature_geo_interface_equals(my_interface=mine, other_interface=other)
-                for mine, other in zip(
-                    self.__geo_interface__["features"],
-                    other.__geo_interface__["features"],  # type: ignore [attr-defined]
-                    strict=True,
-                )
-            ),
+        if not self._check_interface(other):
+            return False
+        features = self.__geo_interface__["features"]
+        other_features = cast("Any", other).__geo_interface__.get("features", [])
+        return all(
+            feature_geo_interface_equals(my_interface=mine, other_interface=o)
+            for mine, o in zip(features, other_features, strict=True)
         )
 
     def __len__(self) -> int:
@@ -227,19 +226,14 @@ class FeatureCollection:
         }
 
     def _check_interface(self, other: object) -> bool:
-        try:
-            return self.__geo_interface__["type"] == other.__geo_interface__.get(  # type: ignore [attr-defined]
-                "type",
-            ) and len(
-                self.__geo_interface__["features"],
-            ) == len(
-                other.__geo_interface__.get(  # type: ignore [attr-defined]
-                    "features",
-                    [],
-                ),
-            )
-        except AttributeError:
+        geo_interface = getattr(other, "__geo_interface__", None)
+        if not isinstance(geo_interface, Mapping):
             return False
+        return self.__geo_interface__["type"] == geo_interface.get("type") and len(
+            self.__geo_interface__["features"],
+        ) == len(
+            geo_interface.get("features", []),
+        )
 
 
 __all__ = [

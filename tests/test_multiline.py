@@ -201,3 +201,12 @@ def test_empty_bounds() -> None:
     lines = geometry.MultiLineString([])
 
     assert lines.bounds == ()
+
+
+def test_unique_keeps_first_occurrence_order() -> None:
+    first = ((3, 3), (4, 4))
+    second = ((1, 1), (2, 2))
+
+    lines = geometry.MultiLineString([first, second, first], unique=True)
+
+    assert [line.coords for line in lines.geoms] == [first, second]
