@@ -5,6 +5,9 @@ Changelog
 --------------------
 
 - replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
+- handle empty feature collections: ``FeatureCollection.bounds`` returns ``()``,
+  its ``__geo_interface__`` has no ``bbox``, and comparing requires the other
+  interface to have ``features``.
 
 
 1.6.0 (2025/10/01)

@@ -1,6 +1,8 @@
 """Test Feature and FeatureCollection."""
 
+import json
 import unittest
+import unittest.mock
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -206,6 +208,48 @@ class TestFeature:
         fc = feature.FeatureCollection([feature.Feature(ls1), feature.Feature(ls2)])
 
         assert fc.bounds == (0, 1, 3, 4)
+
+    def test_empty_featurecollection_bounds(self) -> None:
+        assert feature.FeatureCollection([]).bounds == ()
+
+    def test_featurecollection_geo_interface_key_order(self) -> None:
+        collection = feature.FeatureCollection([self.f1])
+
+        assert list(collection.__geo_interface__) == ["type", "bbox", "features"]
+
+    def test_empty_featurecollection_geo_interface(self) -> None:
+        collection = feature.FeatureCollection([])
+
+        assert collection.__geo_interface__ == {
+            "type": "FeatureCollection",
+            "features": (),
+        }
+        assert json.loads(json.dumps(collection.__geo_interface__)) == {
+            "type": "FeatureCollection",
+            "features": [],
+        }
+
+    def test_empty_featurecollection_equality(self) -> None:
+        collection = feature.FeatureCollection([])
+
+        assert collection == feature.FeatureCollection(())
+        assert collection == unittest.mock.Mock(
+            __geo_interface__={"type": "FeatureCollection", "features": []},
+        )
+        assert collection != self.fc
+        assert self.fc != collection
+
+    @pytest.mark.parametrize(
+        "interface",
+        [{}, {"type": "FeatureCollection"}, {"type": "Feature", "features": []}],
+    )
+    def test_empty_featurecollection_invalid_interface(
+        self,
+        interface: dict[str, object],
+    ) -> None:
+        assert feature.FeatureCollection([]) != unittest.mock.Mock(
+            __geo_interface__=interface,
+        )
 
 
 def test_not_equal_to_feature_without_geometry() -> None:

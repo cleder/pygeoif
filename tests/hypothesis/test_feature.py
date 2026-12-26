@@ -1,15 +1,21 @@
 """Test Feature and FeatureCollection with Hypothesis."""
 
+import json
 from types import MappingProxyType
+from types import SimpleNamespace
 
+from hypothesis import example
 from hypothesis import given
+from hypothesis import strategies as st
 from hypothesis.strategies import SearchStrategy
 from hypothesis.strategies import dictionaries
 from hypothesis.strategies import integers
 from hypothesis.strategies import lists
+from hypothesis.strategies import none
 from hypothesis.strategies import text
 
 from pygeoif import feature
+from pygeoif import geometry
 from pygeoif.hypothesis.strategies import epsg4326
 from pygeoif.hypothesis.strategies import points
 
@@ -42,3 +48,28 @@ def test_feature_collection_eq_non_dict_mapping(
     collection = feature.FeatureCollection(members)
 
     assert collection == ReadOnlyGeoInterface(collection)
+
+
+@given(dictionaries(text().filter(lambda key: key != "features"), none() | text()))
+def test_empty_collection_rejects_interface_without_features(
+    members: dict[str, str | None],
+) -> None:
+    other = SimpleNamespace(
+        __geo_interface__={**members, "type": "FeatureCollection"},
+    )
+
+    assert feature.FeatureCollection([]) != other
+
+
+@given(st.lists(points(), max_size=10))
+@example([])
+def test_featurecollection_json_roundtrip(geometries: list[geometry.Point]) -> None:
+    collection = feature.FeatureCollection(
+        [feature.Feature(point, feature_id=i) for i, point in enumerate(geometries)],
+    )
+    interface = json.loads(json.dumps(collection.__geo_interface__))
+
+    assert collection == SimpleNamespace(__geo_interface__=interface)
+    assert len(interface["features"]) == len(geometries)
+    assert ("bbox" in interface) == bool(geometries)
+    assert (collection.bounds == ()) == (not geometries)
