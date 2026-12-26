@@ -4,6 +4,9 @@ import math
 from unittest import mock
 
 import pytest
+from hypothesis import example
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif import exceptions
 from pygeoif import functions
@@ -192,36 +195,24 @@ def test_centroid_valid() -> None:
     assert line.centroid == geometry.Point(2, 1)
 
 
-def test_centroid_valid_far_from_the_origin() -> None:
-    # a valid ring must not lose its centroid to a large false easting/northing
-    for exponent in range(13):
-        offset = 10.0**exponent
-        line = geometry.LinearRing(
-            [
-                (offset, offset),
-                (offset + 4, offset),
-                (offset + 4, offset + 2),
-                (offset, offset + 2),
-            ],
-        )
-
-        center = line.centroid
-
-        assert center
-        tolerance = 32 * math.ulp(offset + 10)
-        assert math.isclose(center.x, offset + 2, rel_tol=0, abs_tol=tolerance)
-        assert math.isclose(center.y, offset + 1, rel_tol=0, abs_tol=tolerance)
+def far_rectangles(
+    heights: st.SearchStrategy[float],
+) -> st.SearchStrategy[tuple[float, float, float]]:
+    """Offset, width and height of a rectangle far from the origin."""
+    return st.tuples(
+        st.sampled_from([10.0**exponent for exponent in range(13)]),
+        st.floats(min_value=1.0, max_value=10.0),
+        heights,
+    )
 
 
-def test_centroid_thin_ring_far_from_the_origin() -> None:
-    # a 10 m long, 1 mm thick wall in a metre based projected coordinate system
-    offset = 10_000.0
+def assert_centroid_is_center(offset: float, width: float, height: float) -> None:
     line = geometry.LinearRing(
         [
             (offset, offset),
-            (offset + 10, offset),
-            (offset + 10, offset + 0.001),
-            (offset, offset + 0.001),
+            (offset + width, offset),
+            (offset + width, offset + height),
+            (offset, offset + height),
         ],
     )
 
@@ -229,8 +220,25 @@ def test_centroid_thin_ring_far_from_the_origin() -> None:
 
     assert center
     tolerance = 32 * math.ulp(offset + 10)
-    assert math.isclose(center.x, offset + 5, rel_tol=0, abs_tol=tolerance)
-    assert math.isclose(center.y, offset + 0.0005, rel_tol=0, abs_tol=tolerance)
+    assert math.isclose(center.x, offset + width / 2, rel_tol=0, abs_tol=tolerance)
+    assert math.isclose(center.y, offset + height / 2, rel_tol=0, abs_tol=tolerance)
+
+
+@given(far_rectangles(heights=st.floats(min_value=1.0, max_value=10.0)))
+def test_centroid_valid_far_from_the_origin(
+    rectangle: tuple[float, float, float],
+) -> None:
+    # a valid ring must not lose its centroid to a large false easting/northing
+    assert_centroid_is_center(*rectangle)
+
+
+@given(far_rectangles(heights=st.floats(min_value=0.001, max_value=0.01)))
+@example((10_000.0, 10.0, 0.001))
+def test_centroid_thin_ring_far_from_the_origin(
+    rectangle: tuple[float, float, float],
+) -> None:
+    # a thin wall in a metre based projected coordinate system
+    assert_centroid_is_center(*rectangle)
 
 
 def test_empty() -> None:

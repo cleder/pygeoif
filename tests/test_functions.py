@@ -9,6 +9,8 @@ from fractions import Fraction
 from typing import NoReturn
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif.functions import centroid
 from pygeoif.functions import compare_coordinates
@@ -111,7 +113,10 @@ def test_signed_area_circle_ish() -> None:
             assert 3.1 * r**2 < area1 < 3.2 * r**2
 
 
-def exact_centroid_and_area(coords):
+Ring = list[tuple[float, float]]
+
+
+def exact_centroid_and_area(coords: Ring) -> tuple[Fraction, Fraction, Fraction]:
     """
     Centroid and area of a ring in exact rational arithmetic.
 
@@ -130,11 +135,11 @@ def exact_centroid_and_area(coords):
     return acc_x / (3 * double_area), acc_y / (3 * double_area), double_area / 2
 
 
-def offset_ring(ring, offset):
+def offset_ring(ring: Ring, offset: float) -> Ring:
     return [(x + offset, y + offset) for x, y in ring]
 
 
-def ulp_tolerance(ring, ulps=32):
+def ulp_tolerance(ring: Ring, ulps: int = 32) -> float:
     return ulps * math.ulp(max(abs(value) for point in ring for value in point))
 
 
@@ -156,49 +161,55 @@ RINGS = (SQUARE, TRIANGLE, L_SHAPE, WALL)
 OFFSETS = [10.0**exponent for exponent in range(13)]
 
 
-def test_centroid_far_from_the_origin() -> None:
-    for ring in RINGS:
-        for offset in OFFSETS:
-            moved = offset_ring(ring, offset)
-
-            center, area = centroid(moved)
-            expected_x, expected_y, expected_area = exact_centroid_and_area(moved)
-
-            tolerance = ulp_tolerance(moved)
-            assert abs(center[0] - float(expected_x)) <= tolerance
-            assert abs(center[1] - float(expected_y)) <= tolerance
-            assert math.isclose(area, float(expected_area))
+def translated_rings(
+    rings: tuple[Ring, ...] = RINGS,
+) -> st.SearchStrategy[tuple[Ring, float]]:
+    """Pair one of the rings with the offset it is to be moved by."""
+    return st.tuples(st.sampled_from(rings), st.sampled_from(OFFSETS))
 
 
-def test_centroid_is_translation_invariant() -> None:
-    for ring in RINGS:
-        base, _ = centroid(ring)
-        for offset in OFFSETS:
-            moved = offset_ring(ring, offset)
+@given(translated_rings())
+def test_centroid_far_from_the_origin(case: tuple[Ring, float]) -> None:
+    moved = offset_ring(*case)
 
-            center, _ = centroid(moved)
+    center, area = centroid(moved)
+    expected_x, expected_y, expected_area = exact_centroid_and_area(moved)
 
-            tolerance = ulp_tolerance(moved)
-            assert abs(center[0] - (base[0] + offset)) <= tolerance
-            assert abs(center[1] - (base[1] + offset)) <= tolerance
-
-
-def test_centroid_area_agrees_with_signed_area_far_from_the_origin() -> None:
-    for ring in RINGS:
-        for offset in OFFSETS:
-            moved = offset_ring(ring, offset)
-
-            assert math.isclose(centroid(moved)[1], signed_area(moved))
+    tolerance = ulp_tolerance(moved)
+    assert abs(center[0] - float(expected_x)) <= tolerance
+    assert abs(center[1] - float(expected_y)) <= tolerance
+    assert math.isclose(area, float(expected_area))
 
 
-def test_signed_area_far_from_the_origin() -> None:
-    for ring in (*RINGS, circle_ish(0, 0, 10, 24)):
-        for offset in OFFSETS:
-            moved = offset_ring(ring, offset)
+@given(translated_rings())
+def test_centroid_is_translation_invariant(case: tuple[Ring, float]) -> None:
+    ring, offset = case
+    moved = offset_ring(ring, offset)
 
-            *_, expected_area = exact_centroid_and_area(moved)
+    base, _ = centroid(ring)
+    center, _ = centroid(moved)
 
-            assert math.isclose(signed_area(moved), float(expected_area), rel_tol=1e-15)
+    tolerance = ulp_tolerance(moved)
+    assert abs(center[0] - (base[0] + offset)) <= tolerance
+    assert abs(center[1] - (base[1] + offset)) <= tolerance
+
+
+@given(translated_rings())
+def test_centroid_area_agrees_with_signed_area_far_from_the_origin(
+    case: tuple[Ring, float],
+) -> None:
+    moved = offset_ring(*case)
+
+    assert math.isclose(centroid(moved)[1], signed_area(moved))
+
+
+@given(translated_rings((*RINGS, circle_ish(0, 0, 10, 24))))
+def test_signed_area_far_from_the_origin(case: tuple[Ring, float]) -> None:
+    moved = offset_ring(*case)
+
+    *_, expected_area = exact_centroid_and_area(moved)
+
+    assert math.isclose(signed_area(moved), float(expected_area), rel_tol=1e-15)
 
 
 def test_centroid_empty() -> None:
