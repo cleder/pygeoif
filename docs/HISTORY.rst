@@ -5,6 +5,10 @@ Changelog
 --------------------
 
 - replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
+- fix WKT parsing for coordinates with a plus sign.
+- ``from_wkt`` raises ``WKTParserError`` for all invalid coordinate values,
+  including the ones which raised ``DimensionError``, ``ValueError`` or
+  ``OverflowError`` before.
 
 
 1.6.0 (2025/10/01)
