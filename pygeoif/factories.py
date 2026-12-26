@@ -53,7 +53,7 @@ _NUMBER: Pattern[str] = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)(E[+-]?\d+)?")
 _TYPE_TAG: Pattern[str] = re.compile(
     "(?P<type>POINT|LINESTRING|LINEARRING|POLYGON|"
     "MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
-    "GEOMETRYCOLLECTION) *(ZM|Z|M)?",
+    "GEOMETRYCOLLECTION) *(?P<dimension>ZM|Z|M)?",
 )
 
 
@@ -290,12 +290,28 @@ def _construct(  # noqa: PLR0911
             raise WKTParserError(msg)
 
 
+def _check_three_coordinates(group: _Group) -> None:
+    """Check that every point in the group and its subgroups has three numbers."""
+    for item in group:
+        subgroups = [part for part in item if isinstance(part, list)]
+        for subgroup in subgroups:
+            _check_three_coordinates(subgroup)
+        if not subgroups and len(item) != 3:  # noqa: PLR2004
+            msg = "Z requires three coordinates for every point"
+            raise WKTParserError(msg)
+
+
 def _geometry(item: "list[str | _Group]") -> Geometry | GeometryCollection:
     """Create a geometry from a type tag followed by a group."""
     match item:
         case [*words, list(body)] if tag := _TYPE_TAG.fullmatch(
             " ".join(map(str, words)),
         ):
+            if tag["dimension"] in {"M", "ZM"}:
+                msg = "M values are not supported"
+                raise WKTParserError(msg)
+            if tag["dimension"] == "Z":
+                _check_three_coordinates(body)
             return _construct(tag["type"], body)
         case _:
             msg = "Expected a geometry type followed by parentheses"

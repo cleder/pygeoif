@@ -180,8 +180,13 @@ class _Geometry:
 
     @property
     def _wkt_inset(self) -> str:
-        """Return Z for 3 dimensional geometry or an empty string for 2 dimensions."""
-        return " Z " if self.has_z else " "
+        """Return Z if every point is 3 dimensional, otherwise a blank."""
+        return " Z " if self._all_z else " "
+
+    @property
+    def _all_z(self) -> bool:
+        """Return True if every point of the geometry has a z value."""
+        return bool(self.has_z)
 
     @property
     def _wkt_type(self) -> str:
@@ -609,6 +614,12 @@ class Polygon(_Geometry):
 
     @property
     @override
+    def _all_z(self) -> bool:
+        rings = (self.exterior, *self.interiors)
+        return all(ring.has_z for ring in rings)
+
+    @property
+    @override
     def _wkt_coords(self) -> str:
         ec = self.exterior._wkt_coords  # noqa: SLF001
         ic = "".join(
@@ -683,6 +694,12 @@ class _MultiGeometry(_Geometry):
     def has_z(self) -> bool | None:
         """Return True if any geometry of the collection have z values."""
         return any(geom.has_z for geom in self.geoms) if self._geoms else None
+
+    @property
+    @override
+    def _all_z(self) -> bool:
+        parts = (geom for geom in self.geoms if not geom.is_empty)
+        return bool(self.has_z) and all(geom._all_z for geom in parts)  # noqa: SLF001
 
     @property
     def geoms(self) -> Iterator[_Geometry]:

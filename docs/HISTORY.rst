@@ -25,6 +25,9 @@ Changelog
 - fix ``from_wkt`` taking quadratic time to reject malformed input (#398).
 - accept any whitespace, such as tabs, between the parts of a WKT string, except
   directly after the ``SRID`` prefix (#421).
+- ``from_wkt`` rejects ``M`` and ``ZM`` geometries, whose measures were read as z
+  values before, and requires three coordinates for ``Z`` geometries (#424).
+- the WKT of a geometry has the ``Z`` tag only if all its points have a z value.
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
 
 
