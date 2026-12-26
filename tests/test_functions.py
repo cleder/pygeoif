@@ -3,12 +3,14 @@
 import itertools
 import math
 import random
+from collections.abc import Callable
 from collections.abc import Sequence
 from decimal import Decimal
 from fractions import Fraction
 from typing import NoReturn
 
 import pytest
+from hypothesis import example
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -168,6 +170,20 @@ def translated_rings(
     return st.tuples(st.sampled_from(rings), st.sampled_from(OFFSETS))
 
 
+def every_case(
+    rings: tuple[Ring, ...] = RINGS,
+) -> Callable[[Callable[..., None]], Callable[..., None]]:
+    """Run each ring at each offset in every Hypothesis profile."""
+
+    def apply(test: Callable[..., None]) -> Callable[..., None]:
+        for case in itertools.product(rings, OFFSETS):
+            test = example(case)(test)
+        return test
+
+    return apply
+
+
+@every_case()
 @given(translated_rings())
 def test_centroid_far_from_the_origin(case: tuple[Ring, float]) -> None:
     moved = offset_ring(*case)
@@ -181,6 +197,7 @@ def test_centroid_far_from_the_origin(case: tuple[Ring, float]) -> None:
     assert math.isclose(area, float(expected_area))
 
 
+@every_case()
 @given(translated_rings())
 def test_centroid_is_translation_invariant(case: tuple[Ring, float]) -> None:
     ring, offset = case
@@ -194,6 +211,7 @@ def test_centroid_is_translation_invariant(case: tuple[Ring, float]) -> None:
     assert abs(center[1] - (base[1] + offset)) <= tolerance
 
 
+@every_case()
 @given(translated_rings())
 def test_centroid_area_agrees_with_signed_area_far_from_the_origin(
     case: tuple[Ring, float],
@@ -203,6 +221,7 @@ def test_centroid_area_agrees_with_signed_area_far_from_the_origin(
     assert math.isclose(centroid(moved)[1], signed_area(moved))
 
 
+@every_case((*RINGS, circle_ish(0, 0, 10, 24)))
 @given(translated_rings((*RINGS, circle_ish(0, 0, 10, 24))))
 def test_signed_area_far_from_the_origin(case: tuple[Ring, float]) -> None:
     moved = offset_ring(*case)
