@@ -4,7 +4,7 @@
 
 start: srid? geometry
 
-// no blanks may follow the semicolon
+// no whitespace may follow the semicolon
 srid: "SRID="i /[0-9]{1,5}/ ";"
 
 ?geometry: point
@@ -46,6 +46,6 @@ _close: _ws? ")"
 _comma: _ws? "," _ws?
 _ws: WS
 
-WS: /[ \n]+/
+WS: /[ \t\n\r\f\v]+/
 // the lengths are limited, so that no value overflows to infinity
 NUMBER: /[+-]?([0-9]{1,15}(\.[0-9]{0,15})?|\.[0-9]{1,15})([Ee][+-]?[0-9]{1,2})?/

@@ -47,8 +47,8 @@ from pygeoif.types import PolygonType
 # Each of these items holds words and nested groups.
 _Group: TypeAlias = "list[list[str | _Group]]"
 
-_SRID: Pattern[str] = re.compile(r"^SRID=\d+;(?! )")
-_TOKEN: Pattern[str] = re.compile(r"[(),]|[^ (),]+")
+_SRID: Pattern[str] = re.compile(r"^SRID=\d+;(?!\s)")
+_TOKEN: Pattern[str] = re.compile(r"[(),]|[^\s(),]+")
 _NUMBER: Pattern[str] = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)(E[+-]?\d+)?")
 _TYPE_TAG: Pattern[str] = re.compile(
     "(?P<type>POINT|LINESTRING|LINEARRING|POLYGON|"

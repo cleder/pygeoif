@@ -23,6 +23,8 @@ Changelog
 - ``from_wkt`` rejects more malformed input, such as mismatched nesting in
   ``MULTIPOINT``.
 - fix ``from_wkt`` taking quadratic time to reject malformed input (#398).
+- accept any whitespace, such as tabs, between the parts of a WKT string, except
+  directly after the ``SRID`` prefix (#421).
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
 
 

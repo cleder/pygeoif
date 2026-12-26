@@ -287,6 +287,18 @@ class TestWKT:
         assert spaced == compact
         assert len(list(spaced.geoms)) == 2
 
+    @pytest.mark.parametrize("blank", [" ", "\t", "\n", "\r\n", "\f", "\v", " \t "])
+    def test_wkt_any_whitespace(self, blank) -> None:
+        words = ["", "LINESTRING", "Z", "(", "1", "2", "3", ",", "4", "5", "6", ")", ""]
+
+        line = factories.from_wkt(blank.join(words))
+
+        assert line == geometry.LineString([(1, 2, 3), (4, 5, 6)])
+
+    def test_wkt_no_whitespace_after_srid(self) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt("SRID=4326;\tPOINT (1 2)")
+
     @pytest.mark.parametrize(
         "unit",
         ["((", "(", "( ", "(A", "(1", "(,", "(((1"],
