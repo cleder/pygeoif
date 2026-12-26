@@ -292,7 +292,7 @@ def test_area_is_translation_invariant(
     ring: list[tuple[int, int]],
     offset: int,
 ) -> None:
-    closed = ring + ring[:1]
+    closed = [(float(x), float(y)) for x, y in ring + ring[:1]]
     moved = [(x + offset, y + offset) for x, y in closed]
 
     assert pygeoif.functions.signed_area(moved) == pygeoif.functions.signed_area(
