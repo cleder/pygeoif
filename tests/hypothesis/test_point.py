@@ -1,6 +1,8 @@
 """Test the Point class using Hypothesis."""
 
+from hypothesis import example
 from hypothesis import given
+from hypothesis.strategies import floats
 
 from pygeoif import geometry
 from pygeoif.factories import force_2d
@@ -39,3 +41,14 @@ def test_bounds(point: geometry.Point) -> None:
 def test_convex_hull(point: geometry.Point) -> None:
     assert point.convex_hull == force_2d(point)
     assert point.convex_hull.bounds == point.bounds
+
+
+@given(
+    floats(allow_nan=False, allow_infinity=False),
+    floats(allow_nan=False, allow_infinity=False),
+)
+@example(1e22, -1e25)
+def test_wkt_roundtrip_large_coordinates(x: float, y: float) -> None:
+    point = geometry.Point(x, y)
+
+    assert from_wkt(point.wkt) == point

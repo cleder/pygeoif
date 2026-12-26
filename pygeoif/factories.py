@@ -49,13 +49,22 @@ wkt_regex: Pattern[str] = re.compile(
         "(?P<type>POINT|LINESTRING|LINEARRING|POLYGON|"
         "MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
         "GEOMETRYCOLLECTION)"
-        r"[ACEGIMLONPSRUTYZ\d,\.\-\(\) ]+)$"
+        r"[ACEGIMLONPSRUTYZ\d,\.+\-\(\) ]+)$"
     ),
     flags=re.IGNORECASE,
 )
+# what may stand between the geometry type and the opening parenthesis
+dimension_tag: Pattern[str] = re.compile(r"\s*(?:(?:Z|M|ZM)\s*)?")
 outer: Pattern[str] = re.compile(r"\((.+)\)")
-inner: Pattern[str] = re.compile(r"\([^)]*\)")
-mpre: Pattern[str] = re.compile(r"\(\((.+?)\)\)")
+# The patterns below describe the structure of the coordinates, so that the parsers
+# can not silently skip any part of the input. A "ring" has no nested parentheses.
+ring: Pattern[str] = re.compile(r"\([^()]*\)")
+polygon_group: Pattern[str] = re.compile(
+    rf"\(\s*{ring.pattern}(?:\s*,\s*{ring.pattern})*\s*\)",
+)
+# lists of items which have been replaced by a "#", a character not valid in WKT
+item_list: Pattern[str] = re.compile(r"\s*#\s*(?:,\s*#\s*)*")
+point_item: Pattern[str] = re.compile(rf"\s*{ring.pattern}\s*|[^()]*")
 
 
 def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
@@ -224,10 +233,16 @@ def _shell_holes_from_wkt_coords(
     return exterior, interiors
 
 
+def _check_list_of(item: Pattern[str], coordinates: str) -> None:
+    """Check that the coordinates are a comma separated list of items."""
+    if "#" in coordinates or not item_list.fullmatch(item.sub("#", coordinates)):
+        msg = f"Cannot parse {coordinates}"
+        raise WKTParserError(msg)
+
+
 def _polygon_from_wkt_coordinates(coordinates: str) -> Polygon:
-    coords = [
-        interior.strip("()").split(",") for interior in inner.findall(coordinates)
-    ]
+    _check_list_of(ring, coordinates)
+    coords = [interior.strip("()").split(",") for interior in ring.findall(coordinates)]
     interior, exteriors = _shell_holes_from_wkt_coords(coords)
     return Polygon(
         shell=interior,
@@ -236,13 +251,18 @@ def _polygon_from_wkt_coordinates(coordinates: str) -> Polygon:
 
 
 def _multipoint_from_wkt_coordinates(coordinates: str) -> MultiPoint:
-    coords = [coord.strip().strip("()") for coord in coordinates.split(",")]
+    items = coordinates.split(",")
+    if not all(point_item.fullmatch(item) for item in items):
+        msg = f"Cannot parse {coordinates}"
+        raise WKTParserError(msg)
+    coords = [item.strip().strip("()") for item in items]
     return MultiPoint(
         [cast("PointType", tuple(num(c) for c in coord.split())) for coord in coords],
     )
 
 
 def _multiline_from_wkt_coordinates(coordinates: str) -> MultiLineString:
+    _check_list_of(ring, coordinates)
     coords = [
         cast(
             "LineType",
@@ -251,21 +271,16 @@ def _multiline_from_wkt_coordinates(coordinates: str) -> MultiLineString:
                 for coord in lines.strip("()").split(",")
             ],
         )
-        for lines in inner.findall(coordinates)
+        for lines in ring.findall(coordinates)
     ]
     return MultiLineString(coords)
 
 
 def _multipolygon_from_wkt_coordinates(coordinates: str) -> MultiPolygon:
+    _check_list_of(polygon_group, coordinates)
     polygons: list[PolygonType] = []
-    m = mpre.split(coordinates)
-    for polygon in m:
-        if not polygon.strip(", "):
-            continue
-        coords = [
-            interior.strip("()").split(",")
-            for interior in inner.findall(f"({polygon})")
-        ]
+    for polygon in polygon_group.findall(coordinates):
+        coords = [interior.strip("()").split(",") for interior in ring.findall(polygon)]
         interior, exteriors = _shell_holes_from_wkt_coords(coords)
         if exteriors:
             polygons.append(cast("PolygonType", [interior, exteriors]))
@@ -313,6 +328,23 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
     return GeometryCollection(geometries)
 
 
+def _outer_coordinates(wkt: str, geometry_type: str) -> str:
+    """
+    Return the content of the outermost parentheses.
+
+    Only a dimension tag may precede them and nothing may follow them.
+    """
+    msg = f"Cannot parse {wkt}"
+    outerstr = outer.search(wkt)
+    if outerstr is None or outerstr.end() != len(wkt):
+        raise WKTParserError(msg)
+    # not fullmatch(wkt, pos, endpos): GraalPy rejects an empty range
+    tag = wkt.partition("(")[0].removeprefix(geometry_type)
+    if not dimension_tag.fullmatch(tag):
+        raise WKTParserError(msg)
+    return outerstr.group(1)
+
+
 def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
     """Create a geometry from its WKT representation."""
     type_map = {
@@ -334,15 +366,11 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
         raise WKTParserError(msg)
     wkt = match_.group("wkt")
     geometry_type = match_.group("type")
-    outerstr = outer.search(wkt)
-    if outerstr is None:
-        msg = f"Cannot parse {wkt}"
-        raise WKTParserError(msg)
-    coordinates = outerstr.group(1)
+    coordinates = _outer_coordinates(wkt, geometry_type)
     constructor = type_map[geometry_type]
     try:
         return constructor(coordinates)  # zuban: ignore
-    except TypeError as exc:
+    except (TypeError, ValueError, OverflowError, IndexError) as exc:
         msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg) from exc
 

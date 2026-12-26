@@ -4,9 +4,13 @@ import pytest
 from hypothesis import HealthCheck
 from hypothesis import given
 from hypothesis import settings
+from hypothesis.strategies import DataObject
+from hypothesis.strategies import data
 from hypothesis.strategies import integers
+from hypothesis.strategies import sampled_from
 
 from pygeoif import geometry
+from pygeoif.exceptions import WKTParserError
 from pygeoif.factories import force_2d
 from pygeoif.factories import from_wkt
 from pygeoif.factories import shape
@@ -81,3 +85,13 @@ def test_from_coordinates_too_many_elements(
 
     with pytest.raises(TypeError):
         geometry.Polygon.from_coordinates(coordinates)  # type: ignore [arg-type]
+
+
+@given(polygons(srs=epsg4326), data())
+def test_from_wkt_stray_plus_sign(poly: geometry.Polygon, choice: DataObject) -> None:
+    wkt = poly.wkt
+    ends = [i + 1 for i, char in enumerate(wkt) if char.isdigit() or char == ")"]
+    position = choice.draw(sampled_from(ends))
+
+    with pytest.raises(WKTParserError):
+        from_wkt(f"{wkt[:position]}+{wkt[position:]}")
