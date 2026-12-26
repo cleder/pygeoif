@@ -2,6 +2,7 @@
 
 import json
 import unittest
+import unittest.mock
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import cast
@@ -268,3 +269,4 @@ def test_featurecollection_json_roundtrip(geometries: list[geometry.Point]) -> N
     assert collection == SimpleNamespace(__geo_interface__=interface)
     assert len(interface["features"]) == len(geometries)
     assert ("bbox" in interface) == bool(geometries)
+    assert (collection.bounds == ()) == (not geometries)
