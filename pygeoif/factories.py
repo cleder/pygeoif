@@ -49,13 +49,15 @@ wkt_regex: Pattern[str] = re.compile(
         "(?P<type>POINT|LINESTRING|LINEARRING|POLYGON|"
         "MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
         "GEOMETRYCOLLECTION)"
-        r"[ACEGIMLONPSRUTYZ\d,\.\-\(\) ]+)$"
+        r"[ACEGIMLONPSRUTYZ\d,\.+\-\(\) ]+)$"
     ),
     flags=re.IGNORECASE,
 )
 outer: Pattern[str] = re.compile(r"\((.+)\)")
 inner: Pattern[str] = re.compile(r"\([^)]*\)")
 mpre: Pattern[str] = re.compile(r"\(\((.+?)\)\)")
+# a "+" may only start a number or an exponent
+stray_plus: Pattern[str] = re.compile(r"(?<![ (,E])\+|\+(?![\d.])")
 
 
 def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
@@ -313,6 +315,17 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
     return GeometryCollection(geometries)
 
 
+def _outer_coordinates(wkt: str) -> str:
+    """Return the content of the outermost parentheses, rejecting stray plus signs."""
+    msg = f"Cannot parse {wkt}"
+    if stray_plus.search(wkt):
+        raise WKTParserError(msg)
+    outerstr = outer.search(wkt)
+    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
+        raise WKTParserError(msg)
+    return outerstr.group(1)
+
+
 def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
     """Create a geometry from its WKT representation."""
     type_map = {
@@ -334,15 +347,11 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
         raise WKTParserError(msg)
     wkt = match_.group("wkt")
     geometry_type = match_.group("type")
-    outerstr = outer.search(wkt)
-    if outerstr is None:
-        msg = f"Cannot parse {wkt}"
-        raise WKTParserError(msg)
-    coordinates = outerstr.group(1)
+    coordinates = _outer_coordinates(wkt)
     constructor = type_map[geometry_type]
     try:
         return constructor(coordinates)  # zuban: ignore
-    except TypeError as exc:
+    except (TypeError, ValueError, OverflowError, IndexError) as exc:
         msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg) from exc
 

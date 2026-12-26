@@ -5,6 +5,10 @@ Changelog
 --------------------
 
 - replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
+- fix WKT parsing for coordinates with a plus sign.
+- ``from_wkt`` raises ``WKTParserError`` for all invalid coordinate values,
+  including the ones which raised ``DimensionError``, ``ValueError``,
+  ``OverflowError`` or ``IndexError`` before.
 - handle empty feature collections: ``FeatureCollection.bounds`` returns ``()``,
   its ``__geo_interface__`` has no ``bbox``, and comparing requires the other
   interface to have ``features``.
