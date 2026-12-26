@@ -335,7 +335,7 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
     wkt = match_.group("wkt")
     geometry_type = match_.group("type")
     outerstr = outer.search(wkt)
-    if outerstr is None:
+    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
         msg = f"Cannot parse {wkt}"
         raise WKTParserError(msg)
     coordinates = outerstr.group(1)
