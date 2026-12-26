@@ -69,12 +69,14 @@ linting = [
 ]
 tests = [
     "hypothesis",
+    "lark",
     "more_itertools",
     "pytest",
     "pytest-cov",
 ]
 typing = [
     "hypothesis",
+    "lark",
     "pyrefly",
     "ty",
     "typing_extensions",
