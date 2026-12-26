@@ -1,7 +1,10 @@
 """Test Polygons with Hypothesis."""
 
 import pytest
+from hypothesis import HealthCheck
 from hypothesis import given
+from hypothesis import settings
+from hypothesis.strategies import integers
 
 from pygeoif import geometry
 from pygeoif.factories import force_2d
@@ -21,6 +24,7 @@ def test_from_wkt_epsg_4326(poly: geometry.Polygon) -> None:
     assert poly == from_wkt(str(poly))
 
 
+@settings(suppress_health_check=[HealthCheck.filter_too_much])
 @given(polygons())
 def test_repr_eval(poly: geometry.Polygon) -> None:
     assert eval(repr(poly), {}, {"Polygon": geometry.Polygon}) == poly
@@ -59,3 +63,21 @@ def test_interiors(poly: geometry.Polygon) -> None:
 def test_no_interiors(poly: geometry.Polygon) -> None:
     """Test that the strategy generates Polygons without interiors."""
     assert not tuple(poly.interiors)
+
+
+@given(polygons(srs=epsg4326))
+def test_from_coordinates(polygon: geometry.Polygon) -> None:
+    assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+
+
+@given(polygons(srs=epsg4326), integers(min_value=3, max_value=6))
+def test_from_coordinates_too_many_elements(
+    polygon: geometry.Polygon,
+    length: int,
+) -> None:
+    ring = polygon.exterior.coords
+    # a valid (shell, holes) prefix, so that dropping the surplus would not raise
+    coordinates = (ring, (), *(ring,) * (length - 2))
+
+    with pytest.raises(TypeError):
+        geometry.Polygon.from_coordinates(coordinates)  # type: ignore [arg-type]

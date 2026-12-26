@@ -1,11 +1,16 @@
 """Test Feature and FeatureCollection."""
 
 import unittest
+from typing import TYPE_CHECKING
+from typing import cast
 
 import pytest
 
 from pygeoif import feature
 from pygeoif import geometry
+
+if TYPE_CHECKING:
+    from pygeoif.types import GeoFeatureInterface
 
 
 class TestFeature:
@@ -201,3 +206,9 @@ class TestFeature:
         fc = feature.FeatureCollection([feature.Feature(ls1), feature.Feature(ls2)])
 
         assert fc.bounds == (0, 1, 3, 4)
+
+
+def test_not_equal_to_feature_without_geometry() -> None:
+    interface = cast("GeoFeatureInterface", {"type": "Feature", "properties": {}})
+
+    assert not feature.feature_geo_interface_equals(interface, interface)

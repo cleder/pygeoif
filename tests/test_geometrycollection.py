@@ -1,5 +1,7 @@
 """Test Baseclass."""
 
+from unittest import mock
+
 from pygeoif import geometry
 from pygeoif.factories import from_wkt
 
@@ -470,3 +472,10 @@ def test_nested_geometry_collections_wkt() -> None:
     gc3 = geometry.GeometryCollection([gc2, poly1])
 
     assert from_wkt(str(gc3)) == gc3
+
+
+def test_not_equal_to_object_without_geo_interface() -> None:
+    collection = geometry.GeometryCollection([geometry.Point(1, 2)])
+
+    assert collection != object()
+    assert collection != mock.Mock(__geo_interface__=None)
