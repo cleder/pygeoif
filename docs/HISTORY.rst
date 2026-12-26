@@ -13,6 +13,9 @@ Changelog
   between rings or after the closing parenthesis, and unbalanced parentheses.
 - fix ``from_wkt`` failing on, or merging the polygons of, a ``MULTIPOLYGON``
   with spaces between parentheses.
+- handle empty feature collections: ``FeatureCollection.bounds`` returns ``()``,
+  its ``__geo_interface__`` has no ``bbox``, and comparing requires the other
+  interface to have ``features``.
 
 
 1.6.0 (2025/10/01)
