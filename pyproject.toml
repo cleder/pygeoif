@@ -27,7 +27,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "typing_extensions",
+    "typing_extensions>=4.4.0",
 ]
 description = "A basic implementation of the __geo_interface__"
 dynamic = [
@@ -204,6 +204,11 @@ exclude = [
 include = [
     "pygeoif*",
     "pygeoif/py.typed",
+]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = [
+    "sphinx_rtd_theme",
 ]
 
 [tool.ty.environment]

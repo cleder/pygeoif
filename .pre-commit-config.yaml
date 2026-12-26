@@ -58,6 +58,7 @@ repos:
     rev: v1.5.0
     hooks:
       - id: ty
+        args: [--extra=tests]
   - repo: https://github.com/abravalheri/validate-pyproject
     rev: '0.26'
     hooks:
