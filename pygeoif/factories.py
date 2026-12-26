@@ -317,13 +317,11 @@ def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
 
 def _outer_coordinates(wkt: str) -> str:
     """Return the content of the outermost parentheses, rejecting stray plus signs."""
+    msg = f"Cannot parse {wkt}"
+    if stray_plus.search(wkt):
+        raise WKTParserError(msg)
     outerstr = outer.search(wkt)
-    if (
-        outerstr is None
-        or stray_plus.search(wkt)
-        or "+" in wkt.replace(outerstr.group(0), "")
-    ):
-        msg = f"Cannot parse {wkt}"
+    if outerstr is None or "+" in wkt.replace(outerstr.group(0), ""):
         raise WKTParserError(msg)
     return outerstr.group(1)
 
