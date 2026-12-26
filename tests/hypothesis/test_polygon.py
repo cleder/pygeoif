@@ -75,7 +75,9 @@ def test_from_coordinates_too_many_elements(
     polygon: geometry.Polygon,
     length: int,
 ) -> None:
-    coordinates = (polygon.exterior.coords,) * length
+    ring = polygon.exterior.coords
+    # a valid (shell, holes) prefix, so that dropping the surplus would not raise
+    coordinates = (ring, (), *(ring,) * (length - 2))
 
     with pytest.raises(TypeError):
         geometry.Polygon.from_coordinates(coordinates)  # type: ignore [arg-type]

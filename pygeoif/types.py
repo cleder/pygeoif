@@ -19,9 +19,9 @@
 from collections.abc import Sequence
 from typing import Any
 from typing import Literal
-from typing import NotRequired
 from typing import Union
 
+from typing_extensions import NotRequired  # noqa: UP035
 from typing_extensions import Protocol
 from typing_extensions import TypedDict  # for Python <3.11 with (Not)Required
 
