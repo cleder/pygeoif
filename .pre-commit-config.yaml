@@ -32,12 +32,12 @@ repos:
     hooks:
       - id: absolufy-imports
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 'v0.16.7'
+    rev: 'v0.17.8'
     hooks:
       - id: ruff-check
       - id: ruff-format
   - repo: https://github.com/PyCQA/flake8
-    rev: 7.3.0
+    rev: 7.5.0
     hooks:
       - id: flake8
         exclude: ^docs/
@@ -60,7 +60,7 @@ repos:
       - id: ty
         args: [--extra=tests]
   - repo: https://github.com/abravalheri/validate-pyproject
-    rev: '0.26'
+    rev: 'v0.27'
     hooks:
       - id: validate-pyproject
   - repo: https://github.com/kieran-ryan/pyprojectsort
@@ -68,7 +68,7 @@ repos:
     hooks:
       - id: pyprojectsort
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: "0.38.0"
+    rev: "0.40.0"
     hooks:
       - id: check-github-workflows
       - id: check-github-actions
@@ -78,7 +78,7 @@ repos:
     hooks:
       - id: pyroma
   - repo: https://github.com/rohaquinlop/complexipy-pre-commit
-    rev: v8.0.1
+    rev: v9.0.0
     hooks:
       - id: complexipy
 ...
