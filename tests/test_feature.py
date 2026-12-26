@@ -217,6 +217,11 @@ class TestFeature:
     def test_empty_featurecollection_bounds(self) -> None:
         assert feature.FeatureCollection([]).bounds == ()
 
+    def test_featurecollection_geo_interface_key_order(self) -> None:
+        collection = feature.FeatureCollection([self.f1])
+
+        assert list(collection.__geo_interface__) == ["type", "bbox", "features"]
+
     def test_empty_featurecollection_geo_interface(self) -> None:
         collection = feature.FeatureCollection([])
 

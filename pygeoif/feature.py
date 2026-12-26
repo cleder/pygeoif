@@ -221,13 +221,14 @@ class FeatureCollection:
     @property
     def __geo_interface__(self) -> GeoFeatureCollectionInterface:
         """Return the GeoInterface of the feature."""
-        geo_interface: GeoFeatureCollectionInterface = {
+        features = tuple(feature.__geo_interface__ for feature in self._features)
+        if not features:
+            return {"type": "FeatureCollection", "features": features}
+        return {
             "type": "FeatureCollection",
-            "features": tuple(feature.__geo_interface__ for feature in self._features),
+            "bbox": cast("Bounds", self.bounds),
+            "features": features,
         }
-        if self._features:
-            geo_interface["bbox"] = cast("Bounds", self.bounds)
-        return geo_interface
 
     def _check_interface(self, other: object) -> bool:
         geo_interface = getattr(other, "__geo_interface__", None)
