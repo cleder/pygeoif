@@ -9,6 +9,9 @@ Changelog
 - ``from_wkt`` raises ``WKTParserError`` for all invalid coordinate values,
   including the ones which raised ``DimensionError``, ``ValueError``,
   ``OverflowError`` or ``IndexError`` before.
+- handle empty feature collections: ``FeatureCollection.bounds`` returns ``()``,
+  its ``__geo_interface__`` has no ``bbox``, and comparing requires the other
+  interface to have ``features``.
 
 
 1.6.0 (2025/10/01)
