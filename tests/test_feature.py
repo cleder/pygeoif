@@ -1,6 +1,7 @@
 """Test Feature and FeatureCollection."""
 
 import json
+import math
 import sys
 import unittest
 import unittest.mock
@@ -9,6 +10,8 @@ from typing import TYPE_CHECKING
 from typing import cast
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif import feature
 from pygeoif import geometry
@@ -368,6 +371,47 @@ class TestFeature:
         assert feature.FeatureCollection([]) != unittest.mock.Mock(
             __geo_interface__=interface,
         )
+
+
+@given(st.integers(-100, 100), st.integers(-100, 100))
+def test_geometry_without_equality(x: int, y: int) -> None:
+    """Two independent wrappers need no geometry-specific equality method."""
+    point = geometry.Point(x, y)
+
+    class External:
+        """Expose only the geometry interface and its bounds."""
+
+        bounds = point.bounds
+        __geo_interface__ = point.__geo_interface__
+
+    first = feature.Feature(cast("geometry.Point", External()))
+    second = feature.Feature(cast("geometry.Point", External()))
+    assert first == second
+    assert first == feature.Feature(point)
+    assert feature.Feature(point) == second
+    assert first != feature.Feature(geometry.Point(x + 1, y))
+    assert feature.FeatureCollection([first]) == feature.FeatureCollection([second])
+
+
+def test_missing_geometry_interface_does_not_match() -> None:
+    """Malformed wrappers do not compare equal to a real geometry."""
+    invalid = feature.Feature(cast("geometry.Point", SimpleNamespace(bounds=())))
+    valid = feature.Feature(geometry.Point(1, 2))
+    assert valid != invalid
+    assert invalid != valid
+    assert invalid != feature.Feature(invalid.geometry)
+
+
+@given(st.integers(-100, 100), st.integers(-100, 100))
+def test_all_nan_bounds_do_not_poison_a_collection(x: int, y: int) -> None:
+    """An empty external geometry may report four NaNs instead of ()."""
+    empty = feature.Feature(
+        cast("geometry.Point", SimpleNamespace(bounds=(math.nan,) * 4)),
+    )
+    point = feature.Feature(geometry.Point(x, y))
+    assert feature.FeatureCollection([empty, point]).bounds == point.geometry.bounds
+    assert feature.FeatureCollection([point, empty]).bounds == point.geometry.bounds
+    assert feature.FeatureCollection([empty]).bounds == ()
 
 
 def test_geometry_without_is_empty() -> None:

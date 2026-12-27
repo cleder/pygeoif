@@ -112,6 +112,19 @@ def test_feature_bounds_ignore_empty_members(members: list[geometry.Point]) -> N
     assert collection.bounds == geometry.GeometryCollection(members).bounds
 
 
+@given(lists(points(srs=epsg4326), min_size=2, max_size=8))
+def test_sized_feature_views_preserve_order(members: list[geometry.Point]) -> None:
+    """A values view has a length and an order but no integer indexing."""
+    items = [feature.Feature(point, feature_id=i) for i, point in enumerate(members)]
+    mapping = {item.id: item.__geo_interface__ for item in items}
+    external = SimpleNamespace(
+        __geo_interface__={"type": "FeatureCollection", "features": mapping.values()},
+    )
+    assert feature.FeatureCollection(items) == external
+    assert feature.FeatureCollection(items[::-1]) != external
+    assert feature.FeatureCollection(items[1:]) != external
+
+
 @given(lists(features(), min_size=1, max_size=3))
 def test_feature_collection_eq_non_dict_mapping(
     members: list[feature.Feature],

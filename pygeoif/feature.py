@@ -18,6 +18,7 @@
 # file deepcode ignore inconsistent~equality: Python 3 only
 """Features."""
 
+import math
 from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Iterator
@@ -68,6 +69,23 @@ def feature_geo_interface_equals(
     )
 
 
+def _geometries_equal(
+    left: Geometry | GeometryCollection,
+    right: Geometry | GeometryCollection,
+) -> bool:
+    """Compare geometry interfaces without requiring a custom equality operator."""
+    if getattr(left, "is_empty", False) or getattr(right, "is_empty", False):
+        return False
+    first = _external_interface(left)
+    second = _external_interface(right)
+    if not isinstance(first, Mapping) or not isinstance(second, Mapping):
+        return False
+    return compare_geo_interface(
+        cast("GeoInterface | GeoCollectionInterface", first),
+        cast("GeoInterface | GeoCollectionInterface", second),
+    )
+
+
 class Feature:
     """
     Aggregates a geometry instance with associated user-defined properties.
@@ -109,7 +127,7 @@ class Feature:
             return (
                 self.id == other.id
                 and self.properties == other.properties
-                and self.geometry == other.geometry
+                and _geometries_equal(self.geometry, other.geometry)
             )
         return _matches_external_feature(self, _external_interface(other))
 
@@ -246,7 +264,13 @@ class FeatureCollection:
     @property
     def bounds(self) -> Bounds | tuple[()]:
         """Return the bounds of non-empty members, or () if there are none."""
-        bounds = [box for feature in self if (box := feature.geometry.bounds)]
+        # Empty external geometries may report four NaNs instead of ().
+        bounds = [
+            box
+            for feature in self
+            if (box := feature.geometry.bounds)
+            and not all(isinstance(value, float) and math.isnan(value) for value in box)
+        ]
         if not bounds:
             return ()
         min_x, min_y, max_x, max_y = zip(*bounds, strict=True)

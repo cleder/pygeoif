@@ -180,46 +180,46 @@ def compare_coordinates(
 
 
 _Interface = GeoInterface | GeoCollectionInterface
-_SeenPairs = dict[tuple[int, int], tuple[_Interface, _Interface]]
+_Pair = tuple[_Interface, _Interface]
 
 
 def _match_geometry_pair(
     left: _Interface,
     right: _Interface,
-    pending: list[tuple[_Interface, _Interface]],
-    seen: _SeenPairs,
-) -> bool:
-    """Compare leaves directly and queue corresponding collection members."""
+) -> Iterable[_Pair] | None:
+    """Return pairs still to compare, an empty tuple for a match or None on mismatch."""
     if left["type"] != right["type"]:
-        return False
+        return None
     if left["type"] != "GeometryCollection":
-        return compare_coordinates(
+        match = compare_coordinates(
             coords=left["coordinates"],
             other=cast("GeoInterface", right)["coordinates"],
         )
-    # External mappings may share or refer back to a collection.
-    pair = (id(left), id(right))
-    if pair in seen:
-        return True
-    # Keep lazily created mappings alive so their IDs cannot be reused.
-    seen[pair] = (left, right)
+        return () if match else None
     members = left["geometries"]
     others = cast("GeoCollectionInterface", right)["geometries"]
     if len(members) != len(others):
-        return False
-    pending.extend(zip(members, others, strict=True))
-    return True
+        return None
+    return zip(members, others, strict=True)
 
 
 def compare_geo_interface(first: _Interface, second: _Interface) -> bool:
     """Compare corresponding geometries without recursing into collections."""
     pending = [(first, second)]
-    seen: _SeenPairs = {}
+    seen: dict[tuple[int, int], _Pair] = {}
     try:
         while pending:
             left, right = pending.pop()
-            if not _match_geometry_pair(left, right, pending, seen):
+            if left["type"] == "GeometryCollection":
+                key = (id(left), id(right))
+                if key in seen:
+                    continue
+                # Retain lazy mappings so their IDs cannot be reused.
+                seen[key] = (left, right)
+            children = _match_geometry_pair(left, right)
+            if children is None:
                 return False
+            pending.extend(children)
     except (KeyError, TypeError):
         return False
     return True

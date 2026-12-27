@@ -9,6 +9,9 @@ from typing import NoReturn
 from weakref import WeakValueDictionary
 
 import pytest
+from hypothesis import example
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif.functions import centroid
 from pygeoif.functions import compare_coordinates
@@ -516,7 +519,9 @@ def test_compare_geo_interface_extra_empty_point() -> None:
     assert not compare_geo_interface(first, second)
 
 
-def test_compare_lazy_collections(monkeypatch: pytest.MonkeyPatch) -> None:
+@given(st.integers(3, 12), st.integers(-1000, 1000))
+@example(3, 1)
+def test_compare_lazy_collections(depth: int, x: int) -> None:
     """Reusing a dead collection's ID must not hide a different point."""
 
     class Collection(dict[str, object]):
@@ -541,9 +546,10 @@ def test_compare_lazy_collections(monkeypatch: pytest.MonkeyPatch) -> None:
         live[index] = obj
         return index
 
-    monkeypatch.setattr("pygeoif.functions.id", recycled_id, raising=False)
-    assert not compare_geo_interface(Collection(3, 1), Collection(3, 2))
-    assert compare_geo_interface(Collection(3, 1), Collection(3, 1))
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr("pygeoif.functions.id", recycled_id, raising=False)
+        assert not compare_geo_interface(Collection(depth, x), Collection(depth, x + 1))
+        assert compare_geo_interface(Collection(depth, x), Collection(depth, x))
 
 
 @pytest.mark.parametrize("geom_type", ["Point", "GeometryCollection"])

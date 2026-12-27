@@ -4,6 +4,8 @@ import sys
 from typing import TYPE_CHECKING
 from unittest import mock
 
+from hypothesis import given
+from hypothesis import strategies as st
 from typing_extensions import override
 
 from pygeoif import geometry
@@ -14,7 +16,8 @@ if TYPE_CHECKING:
     from pygeoif.types import GeoCollectionInterface
 
 
-def test_nested_collection_interface_override() -> None:
+@given(st.integers(1, 100), st.integers(1, 100))
+def test_nested_collection_interface_override(x: int, y: int) -> None:
     """Keep the extra box provided by a nested collection's own interface."""
 
     class WithBox(geometry.GeometryCollection):
@@ -25,15 +28,17 @@ def test_nested_collection_interface_override() -> None:
         def __geo_interface__(self) -> "GeoCollectionInterface":
             """Add the optional bounding box to the inherited interface."""
             result = super().__geo_interface__
-            result["bbox"] = (1, 2, 1, 2)
+            result["bbox"] = (x, y, x, y)
             return result
 
-    inner = WithBox([geometry.Point(1, 2)])
+    inner = WithBox([geometry.Point(x, y)])
     outer = geometry.GeometryCollection([inner])
     assert outer.__geo_interface__["geometries"] == (inner.__geo_interface__,)
+    assert inner == WithBox([geometry.Point(x, y)])
 
 
-def test_nested_collection_bounds_override() -> None:
+@given(st.integers(1, 100), st.integers(1, 100))
+def test_nested_collection_bounds_override(x: int, y: int) -> None:
     """Use a nested collection's public bounds even if its members differ."""
 
     class WithBounds(geometry.GeometryCollection):
@@ -45,12 +50,13 @@ def test_nested_collection_bounds_override() -> None:
             """Return the origin."""
             return (0, 0, 0, 0)
 
-    inner = WithBounds([geometry.Point(1, 1)])
-    outer = geometry.GeometryCollection([inner, geometry.Point(5, 5)])
-    assert outer.bounds == (0, 0, 5, 5)
+    inner = WithBounds([geometry.Point(x, y)])
+    outer = geometry.GeometryCollection([inner, geometry.Point(x + 1, y + 1)])
+    assert outer.bounds == (0, 0, x + 1, y + 1)
 
 
-def test_nested_collection_bounds_calculation_override() -> None:
+@given(st.integers(1, 100), st.integers(1, 100))
+def test_nested_collection_bounds_calculation_override(x: int, y: int) -> None:
     """The inherited bounds property must still call a custom calculation."""
 
     class WithBounds(geometry.GeometryCollection):
@@ -61,7 +67,7 @@ def test_nested_collection_bounds_calculation_override() -> None:
             """Return the origin."""
             return (0, 0, 0, 0)
 
-    inner = WithBounds([geometry.Point(1, 1)])
+    inner = WithBounds([geometry.Point(x, y)])
     assert geometry.GeometryCollection([inner]).bounds == (0, 0, 0, 0)
 
 

@@ -20,12 +20,14 @@
 
 import math
 import warnings
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
 from types import EllipsisType
 from typing import Any
 from typing import NoReturn
+from typing import TypeVar
 from typing import Union
 from typing import cast
 from typing import overload
@@ -690,6 +692,38 @@ class Polygon(_Geometry):
         return self.exterior._prepare_hull()  # noqa: SLF001
 
 
+_Result = TypeVar("_Result")
+
+
+def _fold_collection(
+    geoms: Iterator[_Geometry],
+    expand: Callable[["GeometryCollection"], bool],
+    leaf: Callable[[_Geometry], _Result],
+    combine: Callable[[list[_Result]], _Result],
+) -> _Result:
+    """Combine children in order, treating collections with overrides as leaves."""
+    stack: list[tuple[Iterator[_Geometry], list[_Result]]] = [(geoms, [])]
+    while True:
+        children, results = stack[-1]
+        child = next(children, None)
+        if child is None:
+            result = combine(results)
+            stack.pop()
+            if not stack:
+                return result
+            stack[-1][1].append(result)
+        elif isinstance(child, GeometryCollection) and expand(child):
+            stack.append((child.geoms, []))
+        else:
+            results.append(leaf(child))
+
+
+def _combined_bounds(bounds: list[Bounds]) -> Bounds:
+    """Return the envelope of non-empty members."""
+    min_x, min_y, max_x, max_y = zip(*bounds, strict=True)
+    return min(min_x), min(min_y), max(max_x), max(max_y)
+
+
 class _MultiGeometry(_Geometry):
     """
     Heterogeneous collections of geometric objects.
@@ -742,21 +776,11 @@ class _MultiGeometry(_Geometry):
     @override
     def _get_bounds(self) -> Bounds:
         """Return the X-Y bounding box without descending recursively."""
-        pending = list(self.geoms)
-        uses_default_bounds = _MultiGeometry._uses_default_bounds
-        bounds = []
-        while pending:
-            geom = pending.pop()
-            if isinstance(geom, GeometryCollection) and uses_default_bounds(geom):
-                pending.extend(geom.geoms)
-            else:
-                bounds.append(geom.bounds)
-        geom_bounds = list(zip(*bounds, strict=True))
-        return (
-            min(geom_bounds[0]),
-            min(geom_bounds[1]),
-            max(geom_bounds[2]),
-            max(geom_bounds[3]),
+        return _fold_collection(
+            self.geoms,
+            _MultiGeometry._uses_default_bounds,
+            lambda geom: cast("Bounds", geom.bounds),
+            _combined_bounds,
         )
 
 
@@ -1135,7 +1159,7 @@ class GeometryCollection(_MultiGeometry):
         try:
             if self.is_empty:
                 return False
-            if other_geo.get("type") != self.geom_type:
+            if other_geo.get("type") != "GeometryCollection":
                 return False
             if len(other_geo.get("geometries", [])) != len(self):
                 return False
@@ -1170,32 +1194,22 @@ class GeometryCollection(_MultiGeometry):
     @override
     def __geo_interface__(self) -> GeoCollectionInterface:
         """Build nested interfaces iteratively, preserving member order."""
-        result: GeoCollectionInterface = {
-            "type": "GeometryCollection",
-            "geometries": (),
-        }
-        pending: list[tuple[GeometryCollection, GeoCollectionInterface]] = [
-            (self, result),
-        ]
         default_interface = GeometryCollection.__geo_interface__
-        while pending:
-            collection, interface = pending.pop()
-            members: list[GeoInterface | GeoCollectionInterface] = []
-            for geom in collection.geoms:
-                if (
-                    isinstance(geom, GeometryCollection)
-                    and type(geom).__geo_interface__ is default_interface
-                ):
-                    child: GeoCollectionInterface = {
-                        "type": "GeometryCollection",
-                        "geometries": (),
-                    }
-                    pending.append((geom, child))
-                    members.append(child)
-                else:
-                    members.append(geom.__geo_interface__)
-            interface["geometries"] = tuple(members)
-        return result
+
+        def combine(
+            members: list[GeoInterface | GeoCollectionInterface],
+        ) -> GeoCollectionInterface:
+            return {"type": "GeometryCollection", "geometries": tuple(members)}
+
+        return cast(
+            "GeoCollectionInterface",
+            _fold_collection(
+                self.geoms,
+                lambda geom: type(geom).__geo_interface__ is default_interface,
+                lambda geom: geom.__geo_interface__,
+                combine,
+            ),
+        )
 
     @override
     def _prepare_hull(self) -> Iterable[Point2D]:
