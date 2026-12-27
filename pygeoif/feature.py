@@ -46,7 +46,7 @@ def feature_geo_interface_equals(
     other_geometry: GeoInterface | GeoCollectionInterface | None = other_interface.get(
         "geometry",
     )
-    if my_geometry is None or other_geometry is None:
+    if my_geometry is None or not isinstance(other_geometry, Mapping):
         return False
     return all(
         [
@@ -96,18 +96,16 @@ class Feature:
     def __eq__(self, other: object) -> bool:
         """Compare features by id, properties and geometry."""
         if isinstance(other, Feature):
-            return (
-                self.id == other.id
-                and self.properties == other.properties
-                and self.geometry == other.geometry
-            )
-        geo_interface = getattr(other, "__geo_interface__", None)
-        if self.geometry.is_empty or not isinstance(geo_interface, Mapping):
-            return False
-        return feature_geo_interface_equals(
-            my_interface=self.__geo_interface__,
-            other_interface=cast("GeoFeatureInterface", geo_interface),
-        )
+            try:
+                return (
+                    self.id == other.id
+                    and self.properties == other.properties
+                    and self.geometry == other.geometry
+                )
+            except RecursionError:
+                return False
+        interface = getattr(other, "__geo_interface__", None)
+        return _matches_external_feature(self, interface)
 
     def __repr__(self) -> str:
         """Return the representation."""
@@ -137,14 +135,29 @@ class Feature:
         geometry_geo = self._geometry.__geo_interface__
         geo_interface: GeoFeatureInterface = {
             "type": "Feature",
-            "bbox": cast("Bounds", self._geometry.bounds),
             "geometry": geometry_geo,
             "properties": self._properties,
         }
+        bounds = self._geometry.bounds
+        if len(bounds) != 0:
+            geo_interface["bbox"] = bounds
         if self._feature_id is not None:
             geo_interface["id"] = self._feature_id
 
         return geo_interface
+
+
+def _matches_external_feature(member: Feature, interface: object) -> bool:
+    """Check an external feature, including members of a feature collection."""
+    if not isinstance(interface, Mapping):
+        return False
+    try:
+        return not member.geometry.is_empty and feature_geo_interface_equals(
+            my_interface=member.__geo_interface__,
+            other_interface=cast("GeoFeatureInterface", interface),
+        )
+    except (RecursionError, TypeError):
+        return False
 
 
 class FeatureCollection:
@@ -203,8 +216,7 @@ class FeatureCollection:
             isinstance(features, Sequence)
             and len(self) == len(features)
             and all(
-                not mine.geometry.is_empty
-                and feature_geo_interface_equals(mine.__geo_interface__, theirs)
+                _matches_external_feature(mine, theirs)
                 for mine, theirs in zip(self, features, strict=True)
             )
         )
@@ -235,11 +247,12 @@ class FeatureCollection:
     def __geo_interface__(self) -> GeoFeatureCollectionInterface:
         """Return the GeoInterface of the feature."""
         features = tuple(feature.__geo_interface__ for feature in self._features)
-        if not features:
+        bounds = self.bounds
+        if len(bounds) == 0:
             return {"type": "FeatureCollection", "features": features}
         return {
             "type": "FeatureCollection",
-            "bbox": cast("Bounds", self.bounds),
+            "bbox": bounds,
             "features": features,
         }
 

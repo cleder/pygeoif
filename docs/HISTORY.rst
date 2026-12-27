@@ -38,7 +38,8 @@ Changelog
 - fix equality of features and feature collections containing a
   ``GeometryCollection`` (#441).
 - skip empty geometries in ``FeatureCollection.bounds`` and return ``()``
-  when all members are empty (#441).
+  when all members are empty. Omit empty bounding boxes from feature and
+  feature collection interfaces (#441).
 
 
 1.6.0 (2025/10/01)

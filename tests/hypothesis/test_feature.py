@@ -42,6 +42,31 @@ def test_feature_eq_non_dict_mapping(a_feature: feature.Feature) -> None:
     assert a_feature == ReadOnlyGeoInterface(a_feature)
 
 
+@given(none() | st.booleans() | integers() | text())
+@example(False)
+@example(None)
+def test_invalid_external_geometry_or_member(value: object) -> None:
+    member = feature.Feature(geometry.Point(1, 2))
+    invalid = {"type": "Feature", "geometry": value}
+    assert member != SimpleNamespace(__geo_interface__=invalid)
+    collection = feature.FeatureCollection([member])
+    for members in ([value], [invalid], "x"):
+        interface = {"type": "FeatureCollection", "features": members}
+        assert collection != SimpleNamespace(__geo_interface__=interface)
+
+
+@given(lists(points(), max_size=5))
+@example([])
+def test_omit_empty_bounds_in_geo_interface(members: list[geometry.Point]) -> None:
+    empty = feature.Feature(geometry.GeometryCollection([]))
+    collection = feature.FeatureCollection([empty, *map(feature.Feature, members)])
+    interface = collection.__geo_interface__
+    assert "bbox" not in interface["features"][0]
+    assert ("bbox" in interface) == bool(members)
+    if members:
+        assert interface["bbox"] == geometry.GeometryCollection(members).bounds
+
+
 @given(geometry_collections(srs=epsg4326))
 def test_geometry_collection_as_feature(gc: geometry.GeometryCollection) -> None:
     first = feature.Feature(gc)

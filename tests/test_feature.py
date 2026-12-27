@@ -1,6 +1,7 @@
 """Test Feature and FeatureCollection."""
 
 import json
+import sys
 import unittest
 import unittest.mock
 from typing import TYPE_CHECKING
@@ -51,11 +52,30 @@ class TestFeature:
         empty: geometry.LineString | geometry.GeometryCollection,
     ) -> None:
         member = feature.Feature(empty)
+        interface = {
+            "type": "Feature",
+            "geometry": (
+                {"type": "LineString", "coordinates": ()}
+                if isinstance(empty, geometry.LineString)
+                else {"type": "GeometryCollection", "geometries": ()}
+            ),
+        }
         assert member != feature.Feature(empty)
-        assert member != unittest.mock.Mock(__geo_interface__=self.f1.__geo_interface__)
+        assert member != unittest.mock.Mock(__geo_interface__=interface)
         assert feature.FeatureCollection([member]) != feature.FeatureCollection(
             [member],
         )
+        assert feature.FeatureCollection([member]) != unittest.mock.Mock(
+            __geo_interface__={"type": "FeatureCollection", "features": [interface]},
+        )
+
+    def test_deeply_nested_feature_comparison(self) -> None:
+        nested = geometry.GeometryCollection([self.a])
+        for _ in range(sys.getrecursionlimit()):
+            nested = geometry.GeometryCollection([self.a, nested])
+        member = feature.Feature(nested)
+        assert member != feature.Feature(nested)
+        assert member != unittest.mock.Mock(__geo_interface__=self.f1.__geo_interface__)
         assert feature.FeatureCollection([member]) != unittest.mock.Mock(
             __geo_interface__=feature.FeatureCollection([self.f1]).__geo_interface__,
         )
