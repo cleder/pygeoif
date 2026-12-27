@@ -97,3 +97,43 @@ def test_wrapped_points_and_extra_z_are_rejected(coords: PointType) -> None:
         geometry.MultiPoint([(coords,)])
     with pytest.raises(TypeError):
         geometry.Point(coords, z=1)
+
+
+RING_POINTS = st.lists(
+    st.tuples(st.integers(-100, 100), st.integers(-100, 100)),
+    min_size=3,
+    max_size=6,
+)
+
+
+class _ForeignRing:
+    def __init__(self, points: list[tuple[int, int]]) -> None:
+        self.coords = iter(points)
+
+
+class _ForeignPolygon:
+    geom_type = "Polygon"
+
+    def __init__(
+        self,
+        shell: list[tuple[int, int]],
+        holes: list[list[tuple[int, int]]],
+    ) -> None:
+        self.exterior = _ForeignRing(shell)
+        self.interiors = [_ForeignRing(hole) for hole in holes]
+
+
+@given(RING_POINTS, st.lists(RING_POINTS, max_size=2))
+def test_unique_foreign_polygon_with_iterator_coords(shell, holes) -> None:
+    unique = geometry.MultiPolygon([_ForeignPolygon(shell, holes)], unique=True)
+
+    assert unique.wkt == geometry.MultiPolygon([(shell, holes)]).wkt
+
+
+@given(RING_POINTS)
+def test_unique_polygon_with_holes_given_as_none(shell) -> None:
+    polygons = [(shell, None), (shell, [])]
+
+    unique = geometry.MultiPolygon(polygons, unique=True)
+
+    assert unique.wkt == geometry.MultiPolygon([(shell, None)]).wkt
