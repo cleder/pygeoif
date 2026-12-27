@@ -99,11 +99,18 @@ def normalise_point(point: object) -> PointType:
     return cast("PointType", point)
 
 
+def _normalised(coordinates: LineInputType) -> Iterator[PointType]:
+    """Normalise the points of a line, leaving out empty Point objects."""
+    for point in coordinates:
+        if _is_geometry(point, "Point") and getattr(point, "is_empty", False):
+            continue
+        yield normalise_point(point)
+
+
 def line_points(coordinates: LineInputType) -> Iterator[PointType]:
     """Return the points of a line, without consecutive duplicates."""
     last_len = None
-    points = cast("LineType", map(normalise_point, coordinates))
-    for coord in dedupe(points):
+    for coord in dedupe(cast("LineType", _normalised(coordinates))):
         if len(coord) != last_len and last_len is not None:
             msg = "All coordinates must have the same dimension"
             raise DimensionError(msg)
@@ -120,7 +127,16 @@ def _unique_by(items: Iterable[_T], key: Callable[[_T], Hashable]) -> list[_T]:
 
 
 def _line_key(line: LineInputType) -> tuple[PointType, ...]:
-    return tuple(map(normalise_point, line))
+    return tuple(_normalised(line))
+
+
+def _ring_key(ring: LineInputType) -> Hashable:
+    """Key a ring as the LinearRing it becomes: deduplicated and closed."""
+    # tuple() of each point, so that anything which is not a point raises here
+    points = tuple(dedupe(cast("LineType", map(tuple, _normalised(ring)))))
+    if points and points[0] != points[-1]:
+        return (*points, points[0])
+    return points
 
 
 def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
@@ -148,8 +164,7 @@ def polygon_rings(
 def _polygon_key(polygon: PolygonInputType) -> Hashable:
     shell, holes = polygon_rings(polygon)
     rings = (shell, *cast("Sequence[LineInputType]", holes))
-    # tuple() of each point, so that anything which is not a point raises here
-    return tuple(tuple(tuple(normalise_point(p)) for p in ring) for ring in rings)
+    return tuple(map(_ring_key, rings))
 
 
 def unique_polygons(polygons: Sequence[PolygonInputType]) -> list[PolygonInputType]:

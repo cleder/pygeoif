@@ -32,6 +32,8 @@ Changelog
   as coordinates of lines, rings, polygons and multi part geometries, and ``Polygon``
   objects in ``MultiPolygon``, as Shapely does (#437).
 - fix a list and a tuple with the same values not being recognised as duplicates.
+- ``MultiPolygon(..., unique=True)`` compares rings as they are built, so an unclosed
+  and a closed ring with the same points are duplicates.
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
 
 

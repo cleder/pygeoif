@@ -28,6 +28,7 @@ from typing import Any
 from typing import NoReturn
 from typing import Union
 from typing import cast
+from typing import overload
 
 from typing_extensions import override
 
@@ -253,6 +254,12 @@ class Point(_Geometry):
       1.0
 
     """
+
+    @overload
+    def __init__(self, x: float, y: float, z: float | None = None) -> None: ...
+
+    @overload
+    def __init__(self, x: "Point | tuple[float, ...] | list[float]") -> None: ...
 
     def __init__(
         self,

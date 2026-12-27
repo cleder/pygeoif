@@ -66,7 +66,7 @@ def test_accepted(build, expected) -> None:
 @pytest.mark.parametrize(
     ("build", "error"),
     [
-        (lambda: geometry.Point(), TypeError),  # noqa: PLW0108
+        (lambda: geometry.Point(), TypeError),  # type: ignore[call-overload]  # noqa: PLW0108
         (lambda: geometry.Point(1), TypeError),
         (lambda: geometry.Point(1, 2, 3, 4), TypeError),  # type: ignore[call-arg]
         (lambda: geometry.Point("1", "2").wkt, TypeError),
@@ -291,3 +291,29 @@ def test_input_types_resolve_in_annotations_of_callers(name) -> None:
     function.__annotations__["value"] = getattr(types, name)
 
     assert "value" in typing.get_type_hints(function)
+
+
+@pytest.mark.parametrize(
+    "polygons",
+    [
+        [geometry.Polygon(RING), (RING,)],
+        [(RING,), geometry.Polygon(RING)],
+        [(RING,), ([*RING, RING[0]],)],
+        [(RING,), (RING, [])],
+    ],
+)
+def test_unique_polygons_with_the_same_rings(polygons) -> None:
+    unique = geometry.MultiPolygon(polygons, unique=True)
+
+    assert unique.wkt == "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))"
+
+
+@pytest.mark.parametrize(
+    ("coordinates", "expected"),
+    [
+        ([geometry.Point(math.nan, math.nan), (1, 2, 3)], "LINESTRING Z (1 2 3)"),
+        ([(0, 0), geometry.Point(math.nan, math.nan), (0, 0)], "LINESTRING (0 0)"),
+    ],
+)
+def test_empty_points_do_not_count_in_a_line(coordinates, expected) -> None:
+    assert geometry.LineString(coordinates).wkt == expected
