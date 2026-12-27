@@ -1115,7 +1115,7 @@ class GeometryCollection(_MultiGeometry):
         try:
             if self.is_empty:
                 return False
-            if other_geo.get("type") != self.geom_type:
+            if other_geo.get("type") != "GeometryCollection":
                 return False
             if len(other_geo.get("geometries", [])) != len(self):
                 return False
