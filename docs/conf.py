@@ -23,6 +23,7 @@ release = about.__version__
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
 
 extensions = [
+    "myst_parser",
     "sphinx_copybutton",
     "sphinx.ext.duration",
     "sphinx.ext.doctest",
@@ -32,7 +33,13 @@ extensions = [
 ]
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
+exclude_patterns = [
+    "_build",
+    "Thumbs.db",
+    ".DS_Store",
+    "adr",
+    "codedocs",
+]
 
 
 # -- Options for HTML output -------------------------------------------------

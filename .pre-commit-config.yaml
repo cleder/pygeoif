@@ -57,6 +57,11 @@ repos:
     hooks:
       - id: ty
         args: [--extra=tests]
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: v0.4.4
+    hooks:
+      - id: rumdl-fmt
+      - id: rumdl
   - repo: https://github.com/abravalheri/validate-pyproject
     rev: 'v0.27'
     hooks:

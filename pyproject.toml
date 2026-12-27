@@ -42,7 +42,7 @@ keywords = [
 license = "LGPL-2.1-or-later"
 license-files = [
     "LICENSE",
-    "docs/LICENSE.rst",
+    "docs/LICENSE.md",
 ]
 name = "pygeoif"
 requires-python = ">=3.11"
@@ -90,11 +90,11 @@ typing = [
 ]
 
 [project.readme]
-content-type = "text/x-rst"
-file = "README.rst"
+content-type = "text/markdown"
+file = "README.md"
 
 [project.urls]
-Changelog = "https://github.com/cleder/pygeoif/blob/develop/docs/HISTORY.rst"
+Changelog = "https://github.com/cleder/pygeoif/blob/develop/docs/HISTORY.md"
 Documentation = "https://pygeoif.readthedocs.io/"
 Homepage = "https://github.com/cleder/pygeoif/"
 
@@ -234,6 +234,14 @@ force-single-line = true
     "S311",
     "SLF001",
 ]
+
+[tool.rumdl]
+flavor = "myst"
+line-length = 0
+
+[tool.rumdl.MD013]
+reflow = true
+reflow-mode = "sentence-per-line"
 
 [tool.setuptools.dynamic.version]
 attr = "pygeoif.about.__version__"

@@ -8,10 +8,20 @@ from pygeoif import geometry
 from pygeoif.factories import force_2d
 from pygeoif.factories import from_wkt
 from pygeoif.factories import shape
+from pygeoif.hypothesis.strategies import Srs
 from pygeoif.hypothesis.strategies import epsg4326
 from pygeoif.hypothesis.strategies import point_coords
 from pygeoif.hypothesis.strategies import points
 from pygeoif.types import PointType
+
+
+@given(points(srs=Srs("Disjoint bounds", (100, 0, 50), (101, 1, 51))))
+def test_point_respects_srs_bounds(point: geometry.Point) -> None:
+    assert 100 <= point.x <= 101
+    assert 0 <= point.y <= 1
+    if point.has_z:
+        assert point.z is not None
+        assert 50 <= point.z <= 51
 
 
 @given(point_coords(srs=epsg4326))

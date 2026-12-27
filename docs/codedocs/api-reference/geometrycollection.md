@@ -3,7 +3,8 @@ title: "GeometryCollection"
 description: "Reference for pygeoif.GeometryCollection, the heterogeneous collection type for nested geometry structures."
 ---
 
-`GeometryCollection` stores many geometry values, including nested collections. It is defined in `pygeoif/geometry.py` and exported as `pygeoif.GeometryCollection`.
+`GeometryCollection` stores many geometry values, including nested collections.
+It is defined in `pygeoif/geometry.py` and exported as `pygeoif.GeometryCollection`.
 
 ## Signature
 
@@ -44,7 +45,8 @@ GeometryCollection(
 
 ## Equality
 
-Unlike the simpler multi-geometry classes, `GeometryCollection` overrides `__eq__` directly. It rejects empty collections, checks the other object's `type` and member count, then compares nested protocol mappings with `compare_geo_interface()` from `pygeoif/functions.py`.
+Unlike the simpler multi-geometry classes, `GeometryCollection` overrides `__eq__` directly.
+It rejects empty collections, checks the other object's `type` and member count, then compares nested protocol mappings with `compare_geo_interface()` from `pygeoif/functions.py`.
 
 ## Examples
 
