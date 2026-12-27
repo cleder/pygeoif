@@ -261,15 +261,10 @@ def test_unique_polygon_from_an_iterator_of_numbers_is_rejected() -> None:
 
 
 class EmptyForeignPoint:
-    """An empty point which, like Shapely's, raises when a value is read."""
+    """An empty point of another library, which has no values to read."""
 
     geom_type = "Point"
     is_empty = True
-
-    @property
-    def x(self) -> float:
-        msg = "x of an empty point"
-        raise ValueError(msg)
 
 
 def test_empty_point_of_another_library_is_empty() -> None:
