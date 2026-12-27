@@ -315,6 +315,11 @@ class _NarrowFloat:
     def __float__(self) -> float:
         return float(self.value)
 
+    def __eq__(self, other: object) -> bool:
+        return self.value == other
+
+    __hash__ = object.__hash__
+
     def __sub__(self, other: object) -> float:  # pragma: no cover
         # only reached if the hull is calculated without widening
         return 0.0
