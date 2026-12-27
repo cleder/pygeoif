@@ -17,9 +17,11 @@ from typing import cast
 
 from pygeoif.exceptions import DimensionError
 from pygeoif.functions import dedupe
+from pygeoif.types import LineInputType
 from pygeoif.types import LineType
+from pygeoif.types import PointInputType
 from pygeoif.types import PointType
-from pygeoif.types import PolygonType
+from pygeoif.types import PolygonInputType
 
 _T = TypeVar("_T")
 
@@ -61,18 +63,21 @@ def unpacked(values: Iterable[float]) -> PointType:
     return cast("PointType", result)
 
 
+def _is_number_pair_or_triple(value: object) -> bool:
+    """Check for a tuple or list of two or three numbers."""
+    if not isinstance(value, (tuple, list)):
+        return False
+    return len(value) in {2, 3} and all(isinstance(item, Number) for item in value)
+
+
 def point_values(point: object) -> PointType:
     """Return the values of a point given as a Point or as a sequence."""
     if _is_geometry(point, "Point"):
         p = cast("Any", point)
         values = (p.x, p.y, p.z) if p.has_z else (p.x, p.y)
         return cast("PointType", values)
-    if (
-        isinstance(point, (tuple, list))
-        and len(point) in {2, 3}
-        and all(isinstance(value, Number) for value in point)
-    ):
-        return cast("PointType", tuple(point))
+    if _is_number_pair_or_triple(point):
+        return cast("PointType", tuple(cast("Sequence[float]", point)))
     msg = f"Expected a Point or two or three numbers, not {point!r}"
     raise TypeError(msg)
 
@@ -90,7 +95,7 @@ def normalise_point(point: object) -> PointType:
     return cast("PointType", point)
 
 
-def line_points(coordinates: LineType) -> Iterator[PointType]:
+def line_points(coordinates: LineInputType) -> Iterator[PointType]:
     """Return the points of a line, without consecutive duplicates."""
     last_len = None
     points = cast("LineType", map(normalise_point, coordinates))
@@ -110,36 +115,39 @@ def _unique_by(items: Iterable[_T], key: Callable[[_T], Hashable]) -> list[_T]:
     return list(unique.values())
 
 
-def _line_key(line: LineType) -> tuple[PointType, ...]:
+def _line_key(line: LineInputType) -> tuple[PointType, ...]:
     return tuple(map(normalise_point, line))
 
 
-def unique_points(points: Sequence[PointType]) -> list[PointType]:
+def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
     """Remove duplicate points, keeping the order of first appearance."""
     return _unique_by(points, lambda point: tuple(normalise_point(point)))
 
 
-def unique_lines(lines: Sequence[LineType]) -> list[LineType]:
+def unique_lines(lines: Sequence[LineInputType]) -> list[LineInputType]:
     """Remove duplicate lines, keeping the order of first appearance."""
     return _unique_by(lines, _line_key)
 
 
-def polygon_rings(polygon: PolygonType) -> tuple[LineType, Sequence[LineType] | None]:
+def polygon_rings(
+    polygon: PolygonInputType,
+) -> tuple[LineInputType, Sequence[LineInputType] | None]:
     """Return the shell and the holes of a Polygon or a (shell, holes) sequence."""
     if _is_geometry(polygon, "Polygon"):
         p = cast("Any", polygon)
         return p.exterior.coords, [interior.coords for interior in p.interiors]
-    holes = polygon[1] if len(polygon) == 2 else ()  # noqa: PLR2004
-    return polygon[0], holes
+    rings = cast("Sequence[Any]", polygon)
+    holes = rings[1] if len(rings) == 2 else ()  # noqa: PLR2004
+    return rings[0], holes
 
 
-def _polygon_key(polygon: PolygonType) -> Hashable:
+def _polygon_key(polygon: PolygonInputType) -> Hashable:
     shell, holes = polygon_rings(polygon)
-    rings = (shell, *cast("Sequence[LineType]", holes))
+    rings = (shell, *cast("Sequence[LineInputType]", holes))
     # tuple() of each point, so that anything which is not a point raises here
     return tuple(tuple(tuple(normalise_point(p)) for p in ring) for ring in rings)
 
 
-def unique_polygons(polygons: Sequence[PolygonType]) -> list[PolygonType]:
+def unique_polygons(polygons: Sequence[PolygonInputType]) -> list[PolygonInputType]:
     """Remove duplicate polygons, keeping the order of first appearance."""
     return _unique_by(polygons, _polygon_key)

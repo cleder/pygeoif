@@ -50,9 +50,12 @@ from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeomType
 from pygeoif.types import GeoType
+from pygeoif.types import LineInputType
 from pygeoif.types import LineType
 from pygeoif.types import Point2D
+from pygeoif.types import PointInputType
 from pygeoif.types import PointType
+from pygeoif.types import PolygonInputType
 from pygeoif.types import PolygonType
 
 
@@ -253,7 +256,7 @@ class Point(_Geometry):
 
     def __init__(
         self,
-        x: "float | Point | Sequence[float]",
+        x: "float | Point | tuple[float, ...] | list[float]",
         y: float | EllipsisType | None = ...,
         z: float | None = None,
     ) -> None:
@@ -376,7 +379,7 @@ class LineString(_Geometry):
 
     """
 
-    def __init__(self, coordinates: LineType) -> None:
+    def __init__(self, coordinates: LineInputType) -> None:
         """
         Initialize a Linestring.
 
@@ -464,7 +467,7 @@ class LineString(_Geometry):
         return cls(cast("LineType", geo_interface["coordinates"]))
 
     @staticmethod
-    def _set_geoms(coordinates: LineType) -> tuple[Point, ...]:
+    def _set_geoms(coordinates: LineInputType) -> tuple[Point, ...]:
         points = (Point(*unpacked(coord)) for coord in line_points(coordinates))
         return tuple(point for point in points if point)
 
@@ -494,7 +497,7 @@ class LinearRing(LineString):
     A Linear Ring is self closing
     """
 
-    def __init__(self, coordinates: LineType) -> None:
+    def __init__(self, coordinates: LineInputType) -> None:
         """
         Initialize a LinearRing.
 
@@ -549,8 +552,8 @@ class Polygon(_Geometry):
 
     def __init__(
         self,
-        shell: LineType,
-        holes: Sequence[LineType] | None = None,
+        shell: LineInputType,
+        holes: Sequence[LineInputType] | None = None,
     ) -> None:
         """
         Initialize the polygon.
@@ -747,7 +750,7 @@ class MultiPoint(_MultiGeometry):
 
     """
 
-    def __init__(self, points: Sequence[PointType], unique: bool = False) -> None:
+    def __init__(self, points: Sequence[PointInputType], unique: bool = False) -> None:
         """
         Create a collection of one or more points.
 
@@ -852,7 +855,7 @@ class MultiLineString(_MultiGeometry):
 
     """
 
-    def __init__(self, lines: Sequence[LineType], unique: bool = False) -> None:
+    def __init__(self, lines: Sequence[LineInputType], unique: bool = False) -> None:
         """
         Initialize the MultiLineString.
 
@@ -941,7 +944,11 @@ class MultiPolygon(_MultiGeometry):
 
     """
 
-    def __init__(self, polygons: Sequence[PolygonType], unique: bool = False) -> None:
+    def __init__(
+        self,
+        polygons: Sequence[PolygonInputType],
+        unique: bool = False,
+    ) -> None:
         """
         Initialize a Multipolygon.
 
