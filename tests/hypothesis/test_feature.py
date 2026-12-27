@@ -3,6 +3,7 @@
 import json
 from types import MappingProxyType
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 from hypothesis import example
 from hypothesis import given
@@ -13,12 +14,16 @@ from hypothesis.strategies import integers
 from hypothesis.strategies import lists
 from hypothesis.strategies import none
 from hypothesis.strategies import text
+from typing_extensions import override
 
 from pygeoif import feature
 from pygeoif import geometry
 from pygeoif.hypothesis.strategies import epsg4326
 from pygeoif.hypothesis.strategies import geometry_collections
 from pygeoif.hypothesis.strategies import points
+
+if TYPE_CHECKING:
+    from pygeoif.types import GeoFeatureInterface
 
 
 class ReadOnlyGeoInterface:
@@ -40,6 +45,38 @@ def features() -> SearchStrategy[feature.Feature]:
 @given(features())
 def test_feature_eq_non_dict_mapping(a_feature: feature.Feature) -> None:
     assert a_feature == ReadOnlyGeoInterface(a_feature)
+
+
+@given(points(srs=epsg4326), integers())
+def test_feature_equality_respects_exported_properties(
+    point: geometry.Point,
+    value: int,
+) -> None:
+    """A subclass can add properties only when exporting a feature."""
+
+    class Plain(feature.Feature):
+        pass
+
+    class Labelled(feature.Feature):
+        """Expose a separate label in the exported properties."""
+
+        label: int
+
+        @property
+        @override
+        def __geo_interface__(self) -> "GeoFeatureInterface":
+            result = super().__geo_interface__
+            result["properties"] = {"label": self.label}
+            return result
+
+    first, second = Labelled(point), Labelled(point)
+    first.label, second.label = value, value + 1
+    equivalent = Plain(point, {"label": value})
+    assert first != second
+    assert first != ReadOnlyGeoInterface(second)
+    assert first == equivalent
+    assert equivalent == first
+    assert feature.FeatureCollection([first]) != feature.FeatureCollection([second])
 
 
 @given(none() | st.booleans() | integers() | text())

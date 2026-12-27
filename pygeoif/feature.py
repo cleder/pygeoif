@@ -25,6 +25,7 @@ from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
 from collections.abc import Sized
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import cast
 
@@ -32,10 +33,12 @@ from pygeoif.functions import compare_geo_interface
 from pygeoif.geometry import Geometry
 from pygeoif.geometry import GeometryCollection
 from pygeoif.types import Bounds
-from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoFeatureCollectionInterface
 from pygeoif.types import GeoFeatureInterface
-from pygeoif.types import GeoInterface
+
+if TYPE_CHECKING:
+    from pygeoif.types import GeoCollectionInterface
+    from pygeoif.types import GeoInterface
 
 
 def _external_interface(other: object) -> object:
@@ -124,7 +127,12 @@ class Feature:
 
     def __eq__(self, other: object) -> bool:
         """Compare features by id, properties and geometry."""
-        if isinstance(other, Feature):
+        # A subclass may provide additional properties through its interface.
+        if (
+            isinstance(other, Feature)
+            and type(self).__geo_interface__ is Feature.__geo_interface__
+            and type(other).__geo_interface__ is Feature.__geo_interface__
+        ):
             return (
                 self.id == other.id
                 and self.properties == other.properties
