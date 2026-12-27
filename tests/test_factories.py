@@ -319,7 +319,10 @@ class TestWKT:
         ],
     )
     def test_wkt_m_values_are_rejected(self, wkt) -> None:
-        with pytest.raises(factories.WKTParserError, match="M values"):
+        with pytest.raises(
+            factories.WKTParserError,
+            match=r": M values are not supported$",
+        ):
             factories.from_wkt(wkt)
 
     @pytest.mark.parametrize(

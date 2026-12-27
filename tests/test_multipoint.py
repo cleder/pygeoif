@@ -179,3 +179,15 @@ def test_unique_keeps_first_occurrence_order() -> None:
     points = geometry.MultiPoint([(3, 3), (1, 1), (3, 3), (2, 2)], unique=True)
 
     assert [point.coords[0] for point in points.geoms] == [(3, 3), (1, 1), (2, 2)]
+
+
+def test_from_points_keeps_duplicates_by_default() -> None:
+    """
+    A MultiPoint built from Points keeps every supplied point, including repeats.
+
+    Otherwise users silently lose data; duplicates are dropped only with
+    unique=True (docs/codedocs/api-reference/multipoint.md).
+    """
+    point = geometry.Point(0, 0)
+
+    assert len(geometry.MultiPoint.from_points(point, point)) == 2

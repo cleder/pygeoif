@@ -1,0 +1,5 @@
+---
+# Copied from gpc-init and maintained there.
+exclude_paths:
+  - ".claude/**"
+  - "scripts/**"
