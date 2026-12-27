@@ -35,20 +35,6 @@ class TestFeature:
         assert self.f1 == feature.Feature(self.a)
         assert self.f3 == feature.Feature(self.a, {}, feature_id="1")
 
-    def test_geometry_without_is_empty(self) -> None:
-        """A third-party geometry can provide just its interface and bounds."""
-        point = geometry.Point(1, 2)
-        proxy = SimpleNamespace(
-            __geo_interface__=point.__geo_interface__,
-            bounds=point.bounds,
-        )
-        member = feature.Feature(cast("geometry.Point", proxy))
-        other = SimpleNamespace(
-            __geo_interface__=feature.Feature(point).__geo_interface__,
-        )
-
-        assert member == other
-
     def test_feature_eq_with_properties(self) -> None:
         """
         Features with the same geometry and non-empty properties are equal.
@@ -382,6 +368,19 @@ class TestFeature:
         assert feature.FeatureCollection([]) != unittest.mock.Mock(
             __geo_interface__=interface,
         )
+
+
+def test_geometry_without_is_empty() -> None:
+    """A third-party geometry can provide just its interface and bounds."""
+    point = geometry.Point(1, 2)
+    proxy = SimpleNamespace(
+        __geo_interface__=point.__geo_interface__,
+        bounds=point.bounds,
+    )
+    member = feature.Feature(cast("geometry.Point", proxy))
+    other = SimpleNamespace(__geo_interface__=feature.Feature(point).__geo_interface__)
+
+    assert member == other
 
 
 def test_not_equal_to_feature_without_geometry() -> None:
