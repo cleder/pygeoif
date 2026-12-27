@@ -200,6 +200,30 @@ def test_hull_when_coordinate_difference_overflows() -> None:
     assert convex_hull([a, b, c]) == (a, c, b, a)
 
 
+@pytest.mark.parametrize("step", [10**200, 10**400])
+def test_hull_with_large_integer_coordinates_and_float_heights(step: int) -> None:
+    start = 10**400
+    a, b, c = (start, 0.0), (start + step, 1e200), (start + 2 * step, 0.0)
+
+    assert convex_hull([a, b, c]) == (a, c, b, a)
+
+
+def test_hull_when_rounded_products_are_equal() -> None:
+    """The products n**2 and (n-1)*(n+1) differ by one."""
+    n = 2.0**27
+    a, b, c = (0.0, 0.0), (n, n - 1), (2 * n + 1, 2 * n - 1)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_rounding_reverses_the_turn() -> None:
+    a = (-8.654397772862558e16, -8.654397772862557e16)
+    b = (-5894667662849737.0, -5894667662849733.0)
+    c = (8.382801452281154e16, 8.382801452281154e16)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
 def test_hull_when_products_underflow_to_zero() -> None:
     a, b, c = (0.0, 0.0), (1e-200, 0.0), (0.0, 1e-200)
 

@@ -19,7 +19,6 @@
 
 import math
 from collections.abc import Iterable
-from fractions import Fraction
 from itertools import groupby
 from itertools import zip_longest
 from sys import float_info
@@ -107,6 +106,35 @@ def dedupe(coords: LineType) -> LineType:
     return cast("LineType", tuple(coord for coord, _count in groupby(coords)))
 
 
+def _needs_exact_orientation(left: float, right: float, turn: float) -> bool:
+    """Check for overflow, underflow or cancellation of the two products."""
+    if not math.isfinite(turn):
+        return True
+    # Each product includes two rounded differences and a multiplication.
+    return math.isclose(
+        left,
+        right,
+        rel_tol=4 * float_info.epsilon,
+        abs_tol=float_info.min,
+    )
+
+
+def _integer_coordinates(*values: float) -> tuple[int, ...]:
+    """Scale finite coordinates by their largest power-of-two denominator."""
+    ratios = [v.as_integer_ratio() for v in values]
+    scale = max(d for _, d in ratios)
+    return tuple(n * (scale // d) for n, d in ratios)
+
+
+def _exact_orientation(p: Point2D, q: Point2D, r: Point2D) -> int:
+    """Compute the sign with integers, since even subtraction can overflow."""
+    if p[0] == q[0] == r[0] or p[1] == q[1] == r[1]:
+        return 0
+    px, py, qx, qy, rx, ry = _integer_coordinates(*p, *q, *r)
+    exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
+    return (exact > 0) - (exact < 0)
+
+
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     """
     Calculate orientation of three points (p, q, r).
@@ -118,26 +146,18 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     positive if clockwise
 
     """
-    left = (q[1] - p[1]) * (r[0] - q[0])
-    right = (q[0] - p[0]) * (r[1] - q[1])
-    turn = left - right
-    if not isinstance(turn, float) or float_info.min <= abs(turn) < math.inf:
+    try:
+        left = (q[1] - p[1]) * (r[0] - q[0])
+        right = (q[0] - p[0]) * (r[1] - q[1])
+        turn = left - right
+    except OverflowError:
+        # A mixed int/float operation can exceed the float range.
+        return _exact_orientation(p, q, r)
+    if not isinstance(turn, float) or not _needs_exact_orientation(left, right, turn):
         return turn
-    # Equal products outside the underflow range are common on straight lines.
-    if turn == 0 and abs(left) > float_info.min:
-        return 0
-    if not math.isfinite(turn) and not all(map(math.isfinite, (*p, *q, *r))):
+    if any(isinstance(v, float) and not math.isfinite(v) for v in (*p, *q, *r)):
         return turn
-    if p[0] == q[0] == r[0] or p[1] == q[1] == r[1]:
-        return 0
-
-    # Even a difference can overflow. Recompute from the original coordinates
-    # and keep only the sign so the result cannot overflow or underflow again.
-    px, py = map(Fraction, p)
-    qx, qy = map(Fraction, q)
-    rx, ry = map(Fraction, r)
-    exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
-    return (exact > 0) - (exact < 0)
+    return _exact_orientation(p, q, r)
 
 
 def _hull(points: Iterable[Point2D]) -> list[Point2D]:
