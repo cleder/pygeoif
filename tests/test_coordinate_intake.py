@@ -428,3 +428,14 @@ def test_z_with_single_point_argument_rejection_message() -> None:
         match=r"^z can not be combined with a single point argument$",
     ):
         geometry.Point((1, 2), z=3)
+
+
+def test_unique_lines_and_rings_given_as_iterators_keep_their_coordinates() -> None:
+    lines = geometry.MultiLineString([iter(RING), iter(RING), iter(RING)], unique=True)
+    polygons = geometry.MultiPolygon([(iter(RING),)], unique=True)
+    hole = [(2, 1), (3, 1), (3, 2)]
+    holed = geometry.MultiPolygon([(iter(RING), iter([iter(hole)]))], unique=True)
+
+    assert lines.wkt == "MULTILINESTRING ((0 0, 1 0, 1 1))"
+    assert polygons.wkt == "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))"
+    assert holed.wkt == geometry.MultiPolygon([(RING, [hole])]).wkt

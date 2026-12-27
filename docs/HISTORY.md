@@ -30,6 +30,7 @@
 - fix a list and a tuple with the same values not being recognised as duplicates.
 - `MultiPolygon(..., unique=True)` compares rings as they are built, so an unclosed and a closed ring with the same points are duplicates.
 - remove `split_wkt_components` from `pygeoif.factories`.
+- fix `unique=True` returning an empty geometry for lines and rings given as iterators in `MultiLineString` and `MultiPolygon`.
 - convert the README and documentation to Markdown, as PyPI does not render reStructuredText descriptions at the moment.
 - fix Hypothesis strategies drawing latitude for x and longitude for y.
   Strategies whose `Srs` has different x and y bounds, such as `epsg4326`, now generate different values (#444).

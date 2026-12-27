@@ -155,9 +155,16 @@ def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
     return _unique_by(points, lambda point: tuple(normalise_point(point)))
 
 
+def _materialised(value: _T) -> _T:
+    """Read a one-shot iterator once, so that its key and its geometry both see it."""
+    if isinstance(value, Iterator):
+        return cast("_T", list(value))
+    return value
+
+
 def unique_lines(lines: Sequence[LineInputType]) -> list[LineInputType]:
     """Remove duplicate lines, keeping the order of first appearance."""
-    return _unique_by(lines, _line_key)
+    return _unique_by([_materialised(line) for line in lines], _line_key)
 
 
 def polygon_rings(
@@ -179,14 +186,14 @@ def _polygon_key(polygon: PolygonInputType) -> Hashable:
 
 
 def _read_geometry(polygon: PolygonInputType) -> PolygonInputType:
-    """Read a Polygon object once, as its coords may be one-shot iterators."""
-    if not _is_geometry(polygon, "Polygon"):
-        return polygon
+    """Read a Polygon or (shell, holes) once, as its rings may be one-shot iterators."""
     shell, holes = polygon_rings(polygon)
-    rings = cast("Sequence[LineInputType]", holes)
     return cast(
         "PolygonInputType",
-        (list(shell), [list(hole) for hole in rings]),
+        (
+            _materialised(shell),
+            [_materialised(hole) for hole in cast("Iterable[LineInputType]", holes or ())],
+        ),
     )
 
 
