@@ -1,0 +1,132 @@
+{
+  "module": "pygeoif.feature",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73",
+        "~/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/typing.py": "5b764419d8afaa79d0745b99b4493af3dddcccc3"
+      },
+      "evidence": [
+        "~/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/typing.py:2377",
+        "pygeoif/feature.py:41"
+      ],
+      "function_hash": "4fc1fb96d7541a275b3f2cb3e6f8e39f413e16156289806bb1374ab0244e8d21",
+      "history": [],
+      "last_reason": "typing.cast returns val unchanged and never evaluates typ, so my_geometry is the same object and no runtime test can observe the change.",
+      "mutant": "pygeoif.feature.x_feature_geo_interface_equals__mutmut_2",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "cast(\"GeoInterface | None\", ...) for my_geometry becomes cast(None, ...). typing.cast ignores its first argument at runtime."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73",
+        "~/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/typing.py": "5b764419d8afaa79d0745b99b4493af3dddcccc3"
+      },
+      "evidence": [
+        "~/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/typing.py:2377",
+        "pygeoif/feature.py:42"
+      ],
+      "function_hash": "4fc1fb96d7541a275b3f2cb3e6f8e39f413e16156289806bb1374ab0244e8d21",
+      "history": [],
+      "last_reason": "typing.cast returns val unchanged and never evaluates typ, so other_geometry is the same object and no runtime test can observe the change.",
+      "mutant": "pygeoif.feature.x_feature_geo_interface_equals__mutmut_13",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "cast(\"GeoInterface | None\", ...) for other_geometry becomes cast(None, ...). typing.cast ignores its first argument at runtime."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:183",
+        "pygeoif/feature.py:235"
+      ],
+      "function_hash": "179747f67c06f17c611a0c343bb78f8ee694bb1e60a29294a36a7d8618c2ce18",
+      "history": [],
+      "last_reason": "__eq__ returns early unless _check_interface confirms that other.__geo_interface__ is a Mapping containing \"features\", so the default is never used. It could only be reached if __geo_interface__ returned a different mapping on the second access, which breaks the interface and is not behaviour worth\u2026",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_9",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The default for other's .get(\"features\", ...) changes from [] to None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:183",
+        "pygeoif/feature.py:235"
+      ],
+      "function_hash": "179747f67c06f17c611a0c343bb78f8ee694bb1e60a29294a36a7d8618c2ce18",
+      "history": [],
+      "last_reason": "_check_interface already requires \"features\" to be present in other's geo interface before .get is reached, so the default is never used. Only an interface that changes between accesses could tell the two apart.",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_11",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The default for other's .get(\"features\", ...) is dropped, so it becomes None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:186",
+        "pygeoif/feature.py:237"
+      ],
+      "function_hash": "179747f67c06f17c611a0c343bb78f8ee694bb1e60a29294a36a7d8618c2ce18",
+      "history": [],
+      "last_reason": "_check_interface returns False unless both feature sequences have the same length, so strict zip never raises and truncation never happens. A difference would need an other whose __geo_interface__ changes between accesses, or whose \"features\" length disagrees with its iteration, which is a broken i\u2026",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_31",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "strict=True is removed from the zip over the two feature sequences."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:186",
+        "pygeoif/feature.py:237"
+      ],
+      "function_hash": "179747f67c06f17c611a0c343bb78f8ee694bb1e60a29294a36a7d8618c2ce18",
+      "history": [],
+      "last_reason": "_check_interface has already guaranteed equal lengths, so strict and non-strict zip produce the same pairs. A difference would need an other whose __geo_interface__ changes between accesses, or whose \"features\" length disagrees with its iteration, which is a broken interface.",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_32",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "zip strict=True is changed to strict=False."
+    }
+  ],
+  "version": 2
+}
