@@ -5,6 +5,7 @@ import math
 import random
 from collections.abc import Sequence
 from decimal import Decimal
+from fractions import Fraction
 from typing import NoReturn
 
 import pytest
@@ -188,6 +189,12 @@ def test_hull_of_collinear_points_at_different_scales(scale: float) -> None:
     a, b, c = (0, 0), (scale, scale), (2 * scale, 2 * scale)
 
     assert convex_hull([a, b, c]) == [a, c]
+
+
+def test_hull_with_non_binary_denominator() -> None:
+    a, b, c = (0.0, 0.0), (Fraction(1, 3), 1.0), (0.328125, 1.0)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
 
 
 def test_hull_of_horizontal_points() -> None:

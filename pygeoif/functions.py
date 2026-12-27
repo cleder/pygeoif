@@ -21,8 +21,10 @@ import math
 from collections.abc import Iterable
 from itertools import groupby
 from itertools import zip_longest
+from operator import index
 from sys import float_info
 from typing import Any
+from typing import SupportsIndex
 from typing import cast
 
 from pygeoif.types import CoordinatesType
@@ -108,7 +110,8 @@ def dedupe(coords: LineType) -> LineType:
 
 def _needs_exact_orientation(left: float, right: float, turn: float) -> bool:
     """Check for overflow, underflow or cancellation of the two products."""
-    if not math.isfinite(turn):
+    # The error bounds below only apply to native float precision.
+    if not isinstance(turn, float) or not math.isfinite(turn):
         return True
     # Each product includes two rounded differences and a multiplication.
     return math.isclose(
@@ -119,27 +122,42 @@ def _needs_exact_orientation(left: float, right: float, turn: float) -> bool:
     )
 
 
+def _integer_ratio(value: float) -> tuple[int, int]:
+    """Include integer scalars that only implement the index protocol."""
+    try:
+        return value.as_integer_ratio()
+    except AttributeError:
+        return index(cast("SupportsIndex", value)), 1
+
+
 def _integer_coordinates(*values: float) -> tuple[int, ...]:
-    """Scale finite coordinates by their largest power-of-two denominator."""
-    ratios = [v.as_integer_ratio() for v in values]
-    scale = max(d for _, d in ratios)
+    """Scale finite coordinates to a common denominator."""
+    ratios = [_integer_ratio(v) for v in values]
+    scale = math.lcm(*(d for _, d in ratios))
     return tuple(n * (scale // d) for n, d in ratios)
 
 
 def _exact_orientation(p: Point2D, q: Point2D, r: Point2D) -> int:
     """Compute the sign with integers, since even subtraction can overflow."""
-    if p[0] == q[0] == r[0] or p[1] == q[1] == r[1]:
+    # Other scalars may compare equal after a lossy conversion to float.
+    if (p[0] == q[0] == r[0] or p[1] == q[1] == r[1]) and all(
+        type(v) in (float, int) for v in (*p, *q, *r)
+    ):
         return 0
     px, py, qx, qy, rx, ry = _integer_coordinates(*p, *q, *r)
     exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
     return (exact > 0) - (exact < 0)
 
 
-def _fits_float(*points: Point2D) -> bool:
-    """Check that mixed subtraction will not round an integer operand."""
+def _exact_as_float(*points: Point2D) -> bool:
+    """
+    Check whether all coordinates are exactly representable native numbers.
+
+    Conversion can raise OverflowError for integers outside the float range.
+    """
     for point in points:
         for value in point:
-            if float(value) != value:
+            if type(value) not in (float, int) or float(value) != value:
                 return False
     return True
 
@@ -147,6 +165,8 @@ def _fits_float(*points: Point2D) -> bool:
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     """
     Calculate orientation of three points (p, q, r).
+
+    The exact fallback returns only the sign of the determinant.
 
     Returns
     -------
@@ -159,15 +179,15 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
         left = (q[1] - p[1]) * (r[0] - q[0])
         right = (q[0] - p[0]) * (r[1] - q[1])
         turn = left - right
-        if not isinstance(turn, float):
+        if isinstance(turn, int):
             return turn
-        if not _needs_exact_orientation(left, right, turn) and _fits_float(p, q, r):
+        if not _needs_exact_orientation(left, right, turn) and _exact_as_float(p, q, r):
+            return turn
+        if any(not isinstance(v, int) and not math.isfinite(v) for v in (*p, *q, *r)):
             return turn
     except OverflowError:
-        # A mixed int/float operation can exceed the float range.
-        return _exact_orientation(p, q, r)
-    if any(isinstance(v, float) and not math.isfinite(v) for v in (*p, *q, *r)):
-        return turn
+        # A mixed operation or a conversion can exceed the float range.
+        pass
     return _exact_orientation(p, q, r)
 
 

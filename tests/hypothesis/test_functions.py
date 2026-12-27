@@ -4,6 +4,9 @@
 # and is provided under the Creative Commons Zero public domain dedication.
 
 import math
+from decimal import Decimal
+from fractions import Fraction
+from typing import NamedTuple
 
 import more_itertools
 from hypothesis import example
@@ -224,6 +227,64 @@ def test_hull_is_invariant_under_binary_scaling(
     scaled = pygeoif.functions.convex_hull((x * scale, y * scale) for x, y in points)
 
     assert [(p[0] / scale, p[1] / scale) for p in scaled] == list(expected)
+
+
+@given(
+    offset=st.integers(-(2**1100), 2**1100),
+    step=st.integers(1, 2**1100),
+)
+@example(offset=2**57 + 1, step=1)
+@example(offset=2**1050, step=1)
+def test_hull_of_mixed_integer_and_float_coordinates(offset: int, step: int) -> None:
+    """Translation and positive horizontal scaling preserve a triangle."""
+    a, b, c = (offset, 0.0), (offset + step, 1.0), (offset + 2 * step, 0.0)
+
+    assert pygeoif.functions.convex_hull([a, b, c]) == (a, c, b, a)
+
+
+@given(offset=st.integers())
+@example(offset=0)
+def test_hull_with_indexable_integer_coordinates(offset: int) -> None:
+    """Model an integer scalar with __index__ but no as_integer_ratio."""
+
+    class IndexInteger(NamedTuple):
+        value: int
+
+        def __index__(self) -> int:
+            return self.value
+
+        def __sub__(self, other: "IndexInteger") -> int:
+            return self.value - other.value
+
+    a, b, c = [(IndexInteger(offset + i), float(i)) for i in range(3)]
+
+    assert pygeoif.functions.convex_hull([a, b, c]) == [a, c]
+
+
+@given(exponent=st.integers(27, 51))
+def test_hull_when_products_round_to_the_same_value(exponent: int) -> None:
+    """The exact products n**2 and (n-1)*(n+1) differ by one."""
+    for n in (2.0**exponent, Decimal(2**exponent)):
+        a, b, c = (0, 0), (n, n - 1), (2 * n + 1, 2 * n - 1)
+
+        assert pygeoif.functions.convex_hull([a, b, c]) == (a, b, c, a)
+
+
+@given(k=st.integers(1, 127))
+def test_hull_preserves_a_rational_vertex_above_a_binary_fraction(k: int) -> None:
+    """An odd denominator cannot divide a power of two."""
+    denominator = 2 * k + 1
+    a, b = (0.0, 0.0), (Fraction(1, denominator), 1.0)
+    c = ((256 // denominator) / 256, 1.0)
+
+    assert pygeoif.functions.convex_hull([a, b, c]) == (a, b, c, a)
+
+
+@given(height=st.floats(allow_nan=False, allow_infinity=False))
+def test_hull_with_an_infinite_coordinate(height: float) -> None:
+    a, b, c = (0.0, 0.0), (1.0, height), (2.0, math.inf)
+
+    assert pygeoif.functions.convex_hull([a, b, c]) == (a, b, c, a)
 
 
 @given(
