@@ -137,12 +137,15 @@ def _integer_coordinates(*values: float) -> tuple[int, ...]:
     return tuple(n * (scale // d) for n, d in ratios)
 
 
+def _same_coordinate(a: float, b: float, c: float) -> bool:
+    """Check for a constant axis using only exact native comparisons."""
+    # Other scalars may compare equal after a lossy conversion to float.
+    return all(type(v) in (float, int) for v in (a, b, c)) and a == b == c
+
+
 def _exact_orientation(p: Point2D, q: Point2D, r: Point2D) -> int:
     """Compute the sign with integers, since even subtraction can overflow."""
-    # Other scalars may compare equal after a lossy conversion to float.
-    if (p[0] == q[0] == r[0] or p[1] == q[1] == r[1]) and all(
-        type(v) in (float, int) for v in (*p, *q, *r)
-    ):
+    if _same_coordinate(p[0], q[0], r[0]) or _same_coordinate(p[1], q[1], r[1]):
         return 0
     px, py, qx, qy, rx, ry = _integer_coordinates(*p, *q, *r)
     exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
