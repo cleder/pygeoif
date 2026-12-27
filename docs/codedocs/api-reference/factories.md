@@ -18,7 +18,8 @@ Import paths:
 orient(polygon: Polygon, ccw: bool = True) -> Polygon
 ```
 
-Returns a new polygon whose exterior and interior rings are oriented consistently. When `ccw=True`, the exterior ring is counter-clockwise and holes are clockwise.
+Returns a new polygon whose exterior and interior rings are oriented consistently.
+When `ccw=True`, the exterior ring is counter-clockwise and holes are clockwise.
 
 ### `box`
 
@@ -44,7 +45,8 @@ Copies coordinates from a GeoJSON-like mapping or any object with `__geo_interfa
 from_wkt(geo_str: str) -> Optional[Union[Geometry, GeometryCollection]]
 ```
 
-Parses supported WKT into a geometry object. Raises `WKTParserError` on malformed or unsupported input.
+Parses supported WKT into a geometry object.
+Raises `WKTParserError` on malformed or unsupported input.
 
 ### `mapping`
 
@@ -60,7 +62,8 @@ Returns the object's `__geo_interface__` mapping directly.
 force_2d(context: Union[GeoType, GeoCollectionType]) -> Union[Geometry, GeometryCollection]
 ```
 
-Drops Z values recursively by rebuilding the geometry from a moved protocol mapping. Empty geometries stay empty.
+Drops Z values recursively by rebuilding the geometry from a moved protocol mapping.
+Empty geometries stay empty.
 
 ### `force_3d`
 
@@ -71,7 +74,9 @@ force_3d(
 ) -> Union[Geometry, GeometryCollection]
 ```
 
-Adds Z values recursively. Existing Z values are preserved; only coordinates without one get `z`, and any dimension beyond the third is dropped. Empty geometries stay empty.
+Adds Z values recursively.
+Existing Z values are preserved; only coordinates without one get `z`, and any dimension beyond the third is dropped.
+Empty geometries stay empty.
 
 ## Parameters
 

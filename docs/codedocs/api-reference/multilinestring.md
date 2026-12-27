@@ -3,7 +3,8 @@ title: "MultiLineString"
 description: "Reference for pygeoif.MultiLineString, the immutable collection of line strings."
 ---
 
-`MultiLineString` stores many `LineString` objects and is defined in `pygeoif/geometry.py`. Import it with `from pygeoif import MultiLineString`.
+`MultiLineString` stores many `LineString` objects and is defined in `pygeoif/geometry.py`.
+Import it with `from pygeoif import MultiLineString`.
 
 ## Signature
 

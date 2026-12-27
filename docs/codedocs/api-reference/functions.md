@@ -3,7 +3,8 @@ title: "Functions"
 description: "Reference for the low-level geometry algorithms and comparison helpers in pygeoif.functions."
 ---
 
-`pygeoif.functions` contains the reusable geometry algorithms used throughout the package. These are public helpers, even though most applications consume them indirectly through geometry properties or factory helpers.
+`pygeoif.functions` contains the reusable geometry algorithms used throughout the package.
+These are public helpers, even though most applications consume them indirectly through geometry properties or factory helpers.
 
 Import path: `from pygeoif.functions import centroid, compare_coordinates, compare_geo_interface, convex_hull, dedupe, move_coordinate, move_coordinates, signed_area`
 
@@ -15,7 +16,8 @@ Import path: `from pygeoif.functions import centroid, compare_coordinates, compa
 signed_area(coords: LineType) -> float
 ```
 
-Returns the signed area of a ring using an XY shoelace-style algorithm. Values greater than or equal to zero indicate counter-clockwise winding.
+Returns the signed area of a ring using an XY shoelace-style algorithm.
+Values greater than or equal to zero indicate counter-clockwise winding.
 
 ### `centroid`
 
@@ -23,7 +25,8 @@ Returns the signed area of a ring using an XY shoelace-style algorithm. Values g
 centroid(coords: LineType) -> tuple[Point2D, float]
 ```
 
-Returns the XY centroid and signed area for a ring-like coordinate sequence. Degenerate shapes return `(nan, nan)` plus area `0` or `nan`.
+Returns the XY centroid and signed area for a ring-like coordinate sequence.
+Degenerate shapes return `(nan, nan)` plus area `0` or `nan`.
 
 ### `dedupe`
 

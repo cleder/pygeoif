@@ -3,9 +3,13 @@ title: "Geometry Model"
 description: "Learn how pygeoif represents geometry objects, enforces immutability, and exposes shared geometry behavior."
 ---
 
-The core abstraction in `pygeoif` is the immutable geometry value object defined in `pygeoif/geometry.py`. Every concrete geometry inherits from the internal `_Geometry` base class, which provides shared behavior such as `.bounds`, `.convex_hull`, `.wkt`, `.__geo_interface__`, truthiness, and equality. This abstraction exists so all geometry types can be created, compared, serialized, and transformed with the same mental model even though their coordinate layouts differ.
+The core abstraction in `pygeoif` is the immutable geometry value object defined in `pygeoif/geometry.py`.
+Every concrete geometry inherits from the internal `_Geometry` base class, which provides shared behavior such as `.bounds`, `.convex_hull`, `.wkt`, `.__geo_interface__`, truthiness, and equality.
+This abstraction exists so all geometry types can be created, compared, serialized, and transformed with the same mental model even though their coordinate layouts differ.
 
-`Point`, `LineString`, `LinearRing`, and `Polygon` represent single geometries. `MultiPoint`, `MultiLineString`, `MultiPolygon`, and `GeometryCollection` wrap many geometries while still behaving like immutable values. Related concepts build directly on top of this model: factories create geometry objects, feature wrappers embed them, and the Hypothesis strategies generate them.
+`Point`, `LineString`, `LinearRing`, and `Polygon` represent single geometries.
+`MultiPoint`, `MultiLineString`, `MultiPolygon`, and `GeometryCollection` wrap many geometries while still behaving like immutable values.
+Related concepts build directly on top of this model: factories create geometry objects, feature wrappers embed them, and the Hypothesis strategies generate them.
 
 ```mermaid
 graph TD
@@ -22,11 +26,16 @@ graph TD
 
 ## How It Works Internally
 
-Immutability is enforced in `_Geometry` by overriding `__setattr__` and `__delattr__` to always raise `AttributeError`. Concrete classes bypass that restriction only inside their constructors via `object.__setattr__`. For example, `Point.__init__` stores either `(x, y)` or `(x, y, z)`, while `LineString.__init__` delegates coordinate normalization to `_set_geoms()`, which deduplicates consecutive coordinates and rejects mixed dimensionality with `DimensionError`.
+Immutability is enforced in `_Geometry` by overriding `__setattr__` and `__delattr__` to always raise `AttributeError`.
+Concrete classes bypass that restriction only inside their constructors via `object.__setattr__`.
+For example, `Point.__init__` stores either `(x, y)` or `(x, y, z)`, while `LineString.__init__` delegates coordinate normalization to `_set_geoms()`, which deduplicates consecutive coordinates and rejects mixed dimensionality with `DimensionError`.
 
-The shared `.convex_hull` property in `_Geometry` is also worth understanding. It calls `self._prepare_hull()` on the concrete geometry, feeds those 2D points into `convex_hull()` from `pygeoif/functions.py`, and then collapses the result back into `Point`, `LineString`, or `Polygon` depending on how many hull vertices remain. That is why a degenerate polygon can return a line or point instead of always returning a polygon.
+The shared `.convex_hull` property in `_Geometry` is also worth understanding.
+It calls `self._prepare_hull()` on the concrete geometry, feeds those 2D points into `convex_hull()` from `pygeoif/functions.py`, and then collapses the result back into `Point`, `LineString`, or `Polygon` depending on how many hull vertices remain.
+That is why a degenerate polygon can return a line or point instead of always returning a polygon.
 
-Multi-geometries use `_MultiGeometry` to share iteration, emptiness checks, bounds aggregation, and Z-dimension detection. The design keeps each concrete class small: `MultiPoint`, `MultiLineString`, and `MultiPolygon` mainly define construction, WKT formatting, and `__geo_interface__` serialization, while `_MultiGeometry` handles most of the cross-cutting behavior.
+Multi-geometries use `_MultiGeometry` to share iteration, emptiness checks, bounds aggregation, and Z-dimension detection.
+The design keeps each concrete class small: `MultiPoint`, `MultiLineString`, and `MultiPolygon` mainly define construction, WKT formatting, and `__geo_interface__` serialization, while `_MultiGeometry` handles most of the cross-cutting behavior.
 
 ## Basic Usage
 
@@ -60,7 +69,9 @@ print(degenerate_polygon.convex_hull)
 
 In this example the point becomes empty because one coordinate is `NaN`, and the polygon’s convex hull collapses into a `LineString` because all vertices lie on the same line.
 
-<Callout type="warn">`LineString` removes only consecutive duplicate coordinates in `LineString._set_geoms()`. Non-adjacent duplicates are preserved, so you should not assume input lines are globally unique. Also note that a 3D geometry's `convex_hull` works on its XY projection and may drop Z information by design.</Callout>
+<Callout type="warn">`LineString` removes only consecutive duplicate coordinates in `LineString._set_geoms()`.
+Non-adjacent duplicates are preserved, so you should not assume input lines are globally unique.
+Also note that a 3D geometry's `convex_hull` works on its XY projection and may drop Z information by design.</Callout>
 
 <Accordions>
 <Accordion title="Why value objects instead of mutable geometries">

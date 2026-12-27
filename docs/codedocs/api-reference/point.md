@@ -3,7 +3,8 @@ title: "Point"
 description: "Reference for pygeoif.Point, the immutable zero-dimensional geometry type."
 ---
 
-`Point` represents a single 2D or 3D coordinate and is defined in `pygeoif/geometry.py`. Import it from the package root with `from pygeoif import Point` or from the implementation module with `from pygeoif.geometry import Point`.
+`Point` represents a single 2D or 3D coordinate and is defined in `pygeoif/geometry.py`.
+Import it from the package root with `from pygeoif import Point` or from the implementation module with `from pygeoif.geometry import Point`.
 
 ## Signature
 
@@ -48,7 +49,8 @@ Build a point from the first coordinate tuple in a coordinate sequence.
 
 ## Return Value
 
-The constructor returns an immutable `Point` instance. Equality is value-based and uses coordinate comparison rather than object identity.
+The constructor returns an immutable `Point` instance.
+Equality is value-based and uses coordinate comparison rather than object identity.
 
 ## Examples
 

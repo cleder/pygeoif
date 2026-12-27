@@ -88,7 +88,7 @@ def test_centroid_far_from_origin_on_one_axis() -> None:
     Rings with a large false easting or northing keep an accurate centroid.
 
     Otherwise users of projected coordinate systems get silently wrong centres
-    (see docs/HISTORY.rst).
+    (see docs/HISTORY.md).
     """
     x = 100_000_000.1
     ring = [(x, 0.0), (x + 1, 0.0), (x + 1, 1.0), (x, 1.0), (x, 0.0)]

@@ -3,7 +3,8 @@ title: "MultiPolygon"
 description: "Reference for pygeoif.MultiPolygon, the immutable collection of polygon geometries."
 ---
 
-`MultiPolygon` represents a homogeneous collection of polygons. It is implemented in `pygeoif/geometry.py` and exported as `pygeoif.MultiPolygon`.
+`MultiPolygon` represents a homogeneous collection of polygons.
+It is implemented in `pygeoif/geometry.py` and exported as `pygeoif.MultiPolygon`.
 
 ## Signature
 
