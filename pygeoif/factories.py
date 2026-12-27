@@ -17,6 +17,7 @@
 """Geometry Factories."""
 
 import re
+from collections.abc import Iterable
 from re import Pattern
 from typing import Any
 from typing import TypeAlias
@@ -35,11 +36,13 @@ from pygeoif.geometry import MultiPoint
 from pygeoif.geometry import MultiPolygon
 from pygeoif.geometry import Point
 from pygeoif.geometry import Polygon
+from pygeoif.types import CoordinatesType
 from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoCollectionType
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeoType
 from pygeoif.types import LineType
+from pygeoif.types import MultiCoordinatesType
 from pygeoif.types import PointType
 from pygeoif.types import PolygonType
 
@@ -385,6 +388,50 @@ def force_2d(
     return shape(move_geo_interface(geometry, (0, 0)))
 
 
+def _force_3d_coordinates(
+    coordinates: CoordinatesType | MultiCoordinatesType,
+    z: float,
+) -> CoordinatesType | MultiCoordinatesType:
+    if not coordinates:
+        return coordinates
+    if isinstance(coordinates[0], (int, float)):
+        point = cast("PointType", coordinates)
+        if len(point) >= 3:
+            return point
+        return cast("PointType", (*point, z))
+    return cast(
+        "CoordinatesType | MultiCoordinatesType",
+        tuple(
+            _force_3d_coordinates(
+                cast("CoordinatesType | MultiCoordinatesType", c),
+                z,
+            )
+            for c in cast(
+                "Iterable[CoordinatesType | MultiCoordinatesType]",
+                coordinates,
+            )
+        ),
+    )
+
+
+def _force_3d_geo_interface(
+    interface: GeoInterface | GeoCollectionInterface,
+    z: float,
+) -> GeoInterface | GeoCollectionInterface:
+    members = cast("dict[str, Any]", interface)
+    if interface["type"] == "GeometryCollection":
+        return {
+            "type": "GeometryCollection",
+            "geometries": tuple(
+                _force_3d_geo_interface(g, z) for g in members["geometries"]
+            ),
+        }
+    return {
+        "type": interface["type"],
+        "coordinates": _force_3d_coordinates(members["coordinates"], z),
+    }
+
+
 def force_3d(
     context: GeoType | GeoCollectionType,
     z: float = 0,
@@ -392,17 +439,21 @@ def force_3d(
     """
     Force the dimensionality of a geometry to 3D.
 
+    Existing z values are preserved; only coordinates without a z value get ``z``.
+
     >>> force_3d(Point(0, 0))
     Point(0, 0, 0)
     >>> force_3d(Point(0, 0), 1)
     Point(0, 0, 1)
     >>> force_3d(Point(0, 0, 0))
     Point(0, 0, 0)
+    >>> force_3d(Point(0, 0, 5), 1)
+    Point(0, 0, 5)
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
     geometry = mapping(context)
-    return shape(move_geo_interface(geometry, (0, 0, z)))
+    return shape(_force_3d_geo_interface(geometry, z))
 
 
 __all__ = [

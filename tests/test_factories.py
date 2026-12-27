@@ -171,6 +171,21 @@ def test_force_3d_point_with_z() -> None:
     assert p3d.has_z
 
 
+def test_force_3d_preserves_existing_z() -> None:
+    p = geometry.Point(0, 0, 5)
+    p3d = factories.force_3d(p, 1)
+    assert p3d == geometry.Point(0, 0, 5)
+
+    gc = geometry.GeometryCollection(
+        [geometry.Point(1, 2), geometry.Point(3, 4, 5)],
+    )
+    gc3d = factories.force_3d(gc, 1)
+    assert list(gc3d.geoms) == [
+        geometry.Point(1, 2, 1),
+        geometry.Point(3, 4, 5),
+    ]
+
+
 def test_force_3d_point_noop() -> None:
     p = geometry.Point(1, 2, 3)
     p3d = factories.force_3d(p)

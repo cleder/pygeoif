@@ -4,6 +4,8 @@ Changelog
 1.7.0 (unreleased)
 --------------------
 
+- fix ``force_3d`` adding its z argument to existing z values instead of
+  preserving them.
 - replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
 - fix ``centroid`` and ``signed_area`` losing precision for coordinates far from the
   origin, which made ``LinearRing.centroid`` silently inaccurate or ``None`` for valid
