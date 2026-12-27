@@ -224,6 +224,17 @@ def test_force_3d_drops_extra_dimensions(interface, expected) -> None:
     assert factories.force_3d(context) == expected
 
 
+def test_force_3d_empty_coordinates() -> None:
+    context = SimpleNamespace(
+        __geo_interface__={"type": "LineString", "coordinates": ()},
+    )
+
+    result = factories.force_3d(context)
+
+    assert type(result) is geometry.LineString
+    assert result.is_empty
+
+
 def test_force_3d_point_noop() -> None:
     p = geometry.Point(1, 2, 3)
     p3d = factories.force_3d(p)
