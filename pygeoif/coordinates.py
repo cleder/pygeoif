@@ -188,12 +188,15 @@ def _polygon_key(polygon: PolygonInputType) -> Hashable:
 def _read_geometry(polygon: PolygonInputType) -> PolygonInputType:
     """Read a Polygon or (shell, holes) once, as its rings may be one-shot iterators."""
     shell, holes = polygon_rings(polygon)
+    hole_values = cast("Iterable[LineInputType]", holes or ())
+    if _is_geometry(polygon, "Polygon") and not (
+        isinstance(shell, Iterator)
+        or any(isinstance(hole, Iterator) for hole in hole_values)
+    ):
+        return polygon
     return cast(
         "PolygonInputType",
-        (
-            _materialised(shell),
-            [_materialised(hole) for hole in cast("Iterable[LineInputType]", holes or ())],
-        ),
+        (_materialised(shell), [_materialised(hole) for hole in hole_values]),
     )
 
 

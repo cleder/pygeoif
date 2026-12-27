@@ -137,3 +137,16 @@ def test_unique_polygon_with_holes_given_as_none(shell) -> None:
     unique = geometry.MultiPolygon(polygons, unique=True)
 
     assert unique.wkt == geometry.MultiPolygon([(shell, None)]).wkt
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False))
+def test_one_shot_iterators_give_the_same_unique_geometries(coords: LineType) -> None:
+    lines = geometry.MultiLineString([iter(coords), iter(coords)], unique=True)
+    polygons_from_iterators = geometry.MultiPolygon(
+        [(iter(coords), [iter(coords)])],
+        unique=True,
+    )
+    polygons_from_lists = geometry.MultiPolygon([(coords, [coords])], unique=True)
+
+    assert lines.wkt == geometry.MultiLineString([coords], unique=True).wkt
+    assert polygons_from_iterators.wkt == polygons_from_lists.wkt
