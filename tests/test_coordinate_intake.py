@@ -5,11 +5,13 @@ Some of this is accidental, the tests record it so that it does not change unnot
 """
 
 import math
+import typing
 
 import pytest
 
 from pygeoif import factories
 from pygeoif import geometry
+from pygeoif import types
 from pygeoif.exceptions import DimensionError
 from pygeoif.exceptions import WKTParserError
 
@@ -256,3 +258,36 @@ def test_unique_polygons_from_points() -> None:
 def test_unique_polygon_from_an_iterator_of_numbers_is_rejected() -> None:
     with pytest.raises(TypeError):
         geometry.MultiPolygon([[iter((1, 2))]], unique=True)
+
+
+class EmptyForeignPoint:
+    """An empty point which, like Shapely's, raises when a value is read."""
+
+    geom_type = "Point"
+    is_empty = True
+
+    @property
+    def x(self) -> float:
+        msg = "x of an empty point"
+        raise ValueError(msg)
+
+
+def test_empty_point_of_another_library_is_empty() -> None:
+    empty = EmptyForeignPoint()
+
+    assert geometry.Point(empty).is_empty
+    assert geometry.LineString([(1, 2), empty, (3, 4)]).wkt == "LINESTRING (1 2, 3 4)"
+    assert geometry.MultiPoint([empty, (1, 2)]).wkt == "MULTIPOINT ((1 2))"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["PointInputType", "LineInputType", "PolygonInputType"],
+)
+def test_input_types_resolve_in_annotations_of_callers(name) -> None:
+    def function(value) -> None:
+        """Take a value of an input type."""
+
+    function.__annotations__["value"] = getattr(types, name)
+
+    assert "value" in typing.get_type_hints(function)

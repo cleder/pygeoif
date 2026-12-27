@@ -5,6 +5,7 @@ Everything which interprets what a caller passed in belongs here, so that the
 rules for it are in one place.
 """
 
+import math
 from collections.abc import Callable
 from collections.abc import Hashable
 from collections.abc import Iterable
@@ -74,6 +75,9 @@ def point_values(point: object) -> PointType:
     """Return the values of a point given as a Point or as a sequence."""
     if _is_geometry(point, "Point"):
         p = cast("Any", point)
+        if getattr(p, "is_empty", False):
+            # other libraries raise when a value of an empty point is read
+            return (math.nan, math.nan)
         values = (p.x, p.y, p.z) if p.has_z else (p.x, p.y)
         return cast("PointType", values)
     if _is_number_pair_or_triple(point):

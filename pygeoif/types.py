@@ -17,7 +17,6 @@
 """Types for geometries."""
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
 from typing import Union
@@ -25,10 +24,6 @@ from typing import Union
 from typing_extensions import NotRequired  # noqa: UP035
 from typing_extensions import Protocol
 from typing_extensions import TypedDict  # for Python <3.11 with (Not)Required
-
-if TYPE_CHECKING:
-    from pygeoif.geometry import Point
-    from pygeoif.geometry import Polygon
 
 Point2D = tuple[float, float]
 Point3D = tuple[float, float, float]
@@ -41,14 +36,43 @@ Poly2d = tuple[Line2D, Sequence[Line2D]] | tuple[Line2D]
 Poly3d = tuple[Line3D, Sequence[Line3D]] | tuple[Line3D]
 PolygonType = Poly2d | Poly3d
 
+
+# Protocols rather than the classes of pygeoif.geometry, which imports this module,
+# so that the types also resolve at runtime.
+class _PointLike(Protocol):
+    @property
+    def geom_type(self) -> str:
+        """Return the geom_type."""
+
+    @property
+    def x(self) -> float:
+        """Return the x."""
+
+    @property
+    def y(self) -> float:
+        """Return the y."""
+
+
+class _PolygonLike(Protocol):
+    @property
+    def geom_type(self) -> str:
+        """Return the geom_type."""
+
+    @property
+    def exterior(self) -> Any:  # noqa: ANN401
+        """Return the exterior."""
+
+    @property
+    def interiors(self) -> Any:  # noqa: ANN401
+        """Return the interiors."""
+
+
 # what the constructors take in addition to plain coordinates
-PointInputType = Union["Point", PointType]
+PointInputType = PointType | _PointLike
 LineInputType = Sequence[PointInputType]
-PolygonInputType = Union[
-    "Polygon",
-    tuple[LineInputType, Sequence[LineInputType]],
-    tuple[LineInputType],
-]
+PolygonInputType = (
+    _PolygonLike | tuple[LineInputType, Sequence[LineInputType]] | tuple[LineInputType]
+)
 
 MultiGeometryType = Sequence[PointType | LineType | PolygonType]
 Bounds = tuple[float, float, float, float]
