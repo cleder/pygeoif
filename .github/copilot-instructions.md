@@ -68,9 +68,9 @@ This file enables AI coding assistants to generate features aligned with the `py
 
 ### Documentation
 - **Description**: Project documentation.
-- **Examples**: `README.rst`
+- **Examples**: `README.md`, `docs/*.md`
 - **Conventions**:
-    - Use ReStructuredText (`.rst`).
+    - Use Markdown (MyST); the API reference in `docs/` and docstrings stay reStructuredText.
     - Include `pycon` doctests.
 
 ## 3. Feature Scaffold Guide
