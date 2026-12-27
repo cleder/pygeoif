@@ -115,7 +115,7 @@ class GeoFeatureInterface(TypedDict):
     bbox: NotRequired[Bounds]
     properties: NotRequired[dict[str, Any]]
     id: NotRequired[str | int]
-    geometry: GeoInterface | None
+    geometry: GeoInterface | GeoCollectionInterface | None
 
 
 class GeoFeatureCollectionInterface(TypedDict):

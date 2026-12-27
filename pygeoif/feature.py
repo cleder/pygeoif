@@ -27,6 +27,7 @@ from typing import cast
 
 from pygeoif.functions import compare_geo_interface
 from pygeoif.geometry import Geometry
+from pygeoif.geometry import GeometryCollection
 from pygeoif.types import Bounds
 from pygeoif.types import GeoFeatureCollectionInterface
 from pygeoif.types import GeoFeatureInterface
@@ -82,7 +83,7 @@ class Feature:
 
     def __init__(
         self,
-        geometry: Geometry,
+        geometry: Geometry | GeometryCollection,
         properties: dict[str, Any] | None = None,
         feature_id: str | int | None = None,
     ) -> None:
@@ -114,7 +115,7 @@ class Feature:
         return self._feature_id
 
     @property
-    def geometry(self) -> Geometry:
+    def geometry(self) -> Geometry | GeometryCollection:
         """Return the geometry of the feature."""
         return self._geometry
 
