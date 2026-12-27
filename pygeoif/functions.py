@@ -121,7 +121,7 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     return (q[1] - p[1]) * (r[0] - q[0]) - (q[0] - p[0]) * (r[1] - q[1])
 
 
-def _widened(value: float) -> float:
+def _widened(value: Any) -> float:  # noqa: ANN401
     """
     Return a real number such as numpy.float32 as a float of the same value.
 
@@ -132,7 +132,7 @@ def _widened(value: float) -> float:
         widened = float(value)
         if widened == value:
             return widened
-    return value
+    return cast("float", value)
 
 
 def _hull(points: Iterable[Point2D]) -> list[Point2D]:

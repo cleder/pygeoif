@@ -315,16 +315,8 @@ class _NarrowFloat:
     def __float__(self) -> float:
         return float(self.value)
 
-    def __eq__(self, other: object) -> bool:
-        return self.value == float(cast("float", other))
-
-    def __lt__(self, other: object) -> bool:
-        return self.value < float(cast("float", other))
-
-    def __hash__(self) -> int:
-        return hash(self.value)
-
-    def __sub__(self, other: object) -> float:
+    def __sub__(self, other: object) -> float:  # pragma: no cover
+        # only reached if the hull is calculated without widening
         return 0.0
 
 
@@ -356,11 +348,6 @@ class _WideFloat(_NarrowFloat):
 
     def __float__(self) -> float:
         return float(self.value + 1)
-
-    def __eq__(self, other: object) -> bool:
-        return self is other
-
-    __hash__ = object.__hash__
 
 
 @given(st.integers(-100, 100), st.integers(-100, 100))
