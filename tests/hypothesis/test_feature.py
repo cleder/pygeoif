@@ -17,6 +17,7 @@ from hypothesis.strategies import text
 from pygeoif import feature
 from pygeoif import geometry
 from pygeoif.hypothesis.strategies import epsg4326
+from pygeoif.hypothesis.strategies import geometry_collections
 from pygeoif.hypothesis.strategies import points
 
 
@@ -39,6 +40,25 @@ def features() -> SearchStrategy[feature.Feature]:
 @given(features())
 def test_feature_eq_non_dict_mapping(a_feature: feature.Feature) -> None:
     assert a_feature == ReadOnlyGeoInterface(a_feature)
+
+
+@given(geometry_collections(srs=epsg4326))
+def test_geometry_collection_as_feature(gc: geometry.GeometryCollection) -> None:
+    first = feature.Feature(gc)
+    second = feature.Feature(geometry.GeometryCollection(gc.geoms))
+    assert first == second
+    assert first == ReadOnlyGeoInterface(second)
+    collection = feature.FeatureCollection([first])
+    assert collection == feature.FeatureCollection([second])
+    assert collection == ReadOnlyGeoInterface(collection)
+
+
+@given(lists(points(), max_size=10))
+@example([])
+def test_feature_bounds_ignore_empty_members(members: list[geometry.Point]) -> None:
+    empty = feature.Feature(geometry.LineString([]))
+    collection = feature.FeatureCollection([empty, *map(feature.Feature, members)])
+    assert collection.bounds == geometry.GeometryCollection(members).bounds
 
 
 @given(lists(features(), min_size=1, max_size=3))

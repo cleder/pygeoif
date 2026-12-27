@@ -32,6 +32,34 @@ class TestFeature:
         assert self.f1 == feature.Feature(self.a)
         assert self.f3 == feature.Feature(self.a, {}, feature_id="1")
 
+    def test_feature_with_nested_collection(self) -> None:
+        nested = geometry.GeometryCollection([geometry.GeometryCollection([self.a])])
+        first = feature.Feature(nested, {"name": "a"}, feature_id=1)
+        other = geometry.GeometryCollection([geometry.GeometryCollection([self.b])])
+        assert first != feature.Feature(other, {"name": "a"}, feature_id=1)
+        assert first != feature.Feature(nested, {"name": "b"}, feature_id=1)
+        assert first != feature.Feature(nested, {"name": "a"}, feature_id=2)
+        interface = json.loads(json.dumps(first.__geo_interface__))
+        assert first == unittest.mock.Mock(__geo_interface__=interface)
+
+    @pytest.mark.parametrize(
+        "empty",
+        [geometry.LineString([]), geometry.GeometryCollection([])],
+    )
+    def test_empty_geometry_stays_unequal(
+        self,
+        empty: geometry.LineString | geometry.GeometryCollection,
+    ) -> None:
+        member = feature.Feature(empty)
+        assert member != feature.Feature(empty)
+        assert member != unittest.mock.Mock(__geo_interface__=self.f1.__geo_interface__)
+        assert feature.FeatureCollection([member]) != feature.FeatureCollection(
+            [member],
+        )
+        assert feature.FeatureCollection([member]) != unittest.mock.Mock(
+            __geo_interface__=feature.FeatureCollection([self.f1]).__geo_interface__,
+        )
+
     def test_feature_neq_no_geo_interface(self) -> None:
         assert self.f1 != object()
 

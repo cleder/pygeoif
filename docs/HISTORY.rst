@@ -35,6 +35,10 @@ Changelog
 - ``MultiPolygon(..., unique=True)`` compares rings as they are built, so an unclosed
   and a closed ring with the same points are duplicates.
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
+- fix equality of features and feature collections containing a
+  ``GeometryCollection`` (#441).
+- skip empty geometries in ``FeatureCollection.bounds`` and return ``()``
+  when all members are empty (#441).
 
 
 1.6.0 (2025/10/01)
