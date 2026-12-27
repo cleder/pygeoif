@@ -246,7 +246,11 @@ class FeatureCollection:
     @property
     def bounds(self) -> Bounds | tuple[()]:
         """Return the bounds of non-empty members, or () if there are none."""
-        return GeometryCollection(feature.geometry for feature in self).bounds
+        bounds = [box for feature in self if (box := feature.geometry.bounds)]
+        if not bounds:
+            return ()
+        min_x, min_y, max_x, max_y = zip(*bounds, strict=True)
+        return min(min_x), min(min_y), max(max_x), max(max_y)
 
     @property
     def __geo_interface__(self) -> GeoFeatureCollectionInterface:

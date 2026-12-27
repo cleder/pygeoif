@@ -381,6 +381,10 @@ def test_geometry_without_is_empty() -> None:
     other = SimpleNamespace(__geo_interface__=feature.Feature(point).__geo_interface__)
 
     assert member == other
+    empty = feature.Feature(geometry.GeometryCollection([]))
+    collection = feature.FeatureCollection([empty, member])
+    assert collection.bounds == point.bounds
+    assert collection.__geo_interface__["bbox"] == point.bounds
 
 
 def test_not_equal_to_feature_without_geometry() -> None:

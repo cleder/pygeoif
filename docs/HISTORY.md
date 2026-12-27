@@ -24,7 +24,8 @@
 - `MultiPolygon(..., unique=True)` compares rings as they are built, so an unclosed and a closed ring with the same points are duplicates.
 - remove `split_wkt_components` from `pygeoif.factories`.
 - fix equality of features and feature collections containing a `GeometryCollection` (#441).
-- skip empty geometries in `FeatureCollection.bounds` and return `()` if all members are empty. Omit empty bounding boxes from feature and feature collection interfaces (#441).
+- skip empty geometries in `FeatureCollection.bounds` and return `()` if all members are empty.
+  Omit empty bounding boxes from feature and feature collection interfaces (#441).
 - convert the README and documentation to Markdown, as PyPI does not render reStructuredText descriptions at the moment.
 - fix Hypothesis strategies drawing latitude for x and longitude for y.
   Strategies whose `Srs` has different x and y bounds, such as `epsg4326`, now generate different values (#444).
