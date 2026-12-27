@@ -1,0 +1,48 @@
+{
+  "module": "pygeoif.coordinates",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/coordinates.py": "68285cc9fe3a69980d6d8c0f23b2f02160df31ed"
+      },
+      "evidence": [
+        "pygeoif/coordinates.py:116",
+        "pygeoif/coordinates.py:117",
+        "pygeoif/coordinates.py:118"
+      ],
+      "function_hash": "fab17a33b4c2907d0d61b02e781d887602bfba80339dca5fd4cbf65a7125ee29",
+      "history": [],
+      "last_reason": "The default is used only when the point has no is_empty attribute. The result goes straight into the `and` condition of an `if`, and is never stored, returned or compared by identity. None and False are both falsy, so the point is kept and passed to normalise_point either way. No input can tell the\u2026",
+      "mutant": "pygeoif.coordinates.x__normalised__mutmut_11",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The default of getattr(point, \"is_empty\", False) in _normalised is changed to None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/coordinates.py": "68285cc9fe3a69980d6d8c0f23b2f02160df31ed"
+      },
+      "evidence": [
+        "pygeoif/coordinates.py:89",
+        "pygeoif/coordinates.py:91",
+        "pygeoif/coordinates.py:92"
+      ],
+      "function_hash": "02ab7891039e1fb16df6127900496e21a10480a46075c206bbe29e9710543d21",
+      "history": [],
+      "last_reason": "The default is used only when the point object has no is_empty attribute. The result of getattr goes straight into an if test and is not stored, returned or compared. None and False are both falsy, so the same branch runs for every input. When is_empty exists, the default is ignored. No test can te\u2026",
+      "mutant": "pygeoif.coordinates.x_point_values__mutmut_18",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "In point_values, the getattr default for a missing is_empty attribute changes from False to None."
+    }
+  ],
+  "version": 2
+}

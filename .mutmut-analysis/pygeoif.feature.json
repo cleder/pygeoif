@@ -1,0 +1,134 @@
+{
+  "module": "pygeoif.feature",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "CPython typing.py:2369",
+        "pygeoif/feature.py:41"
+      ],
+      "function_hash": "28153efd66e1823451290ab36ce908ac3ef8e5574741c00b0fdfffbf8653d2a0",
+      "history": [],
+      "last_reason": "typing.cast returns its value unchanged and ignores the type argument at runtime, so my_geometry is the same object and no test can observe the change.",
+      "mutant": "pygeoif.feature.x_feature_geo_interface_equals__mutmut_2",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "cast(\"GeoInterface | None\", ...) becomes cast(None, ...) for my_geometry; only the static type argument changes."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "CPython typing.py:2369",
+        "pygeoif/feature.py:42"
+      ],
+      "function_hash": "28153efd66e1823451290ab36ce908ac3ef8e5574741c00b0fdfffbf8653d2a0",
+      "history": [],
+      "last_reason": "typing.cast returns its value unchanged and ignores the type argument at runtime, so other_geometry is the same object and no test can observe the change.",
+      "mutant": "pygeoif.feature.x_feature_geo_interface_equals__mutmut_13",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "cast(\"GeoInterface | None\", ...) becomes cast(None, ...) for other_geometry; only the static type argument changes."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:183",
+        "pygeoif/feature.py:235"
+      ],
+      "function_hash": "6c76c15ba4a5b514c0df6c0bae43e6a783a7153a3442e5642416e69772cde83b",
+      "history": [],
+      "last_reason": "The fallback is never used. _check_interface returns False unless the geo interface is a Mapping that contains \"features\", so .get always finds the key. This assumes __geo_interface__ returns consistent data on repeated access.",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_9",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The fallback of .get(\"features\", []) on the other object's geo interface becomes None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:183",
+        "pygeoif/feature.py:235"
+      ],
+      "function_hash": "6c76c15ba4a5b514c0df6c0bae43e6a783a7153a3442e5642416e69772cde83b",
+      "history": [],
+      "last_reason": "The fallback is never used. _check_interface has already rejected any geo interface without a \"features\" key. This assumes __geo_interface__ returns consistent data on repeated access.",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_11",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The [] fallback of .get(\"features\") is dropped, so it defaults to None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73",
+        "pygeoif/types.py": "5bd419c3966941042ab1c8c90548dfdd8c3a13e4"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:237",
+        "pygeoif/feature.py:186",
+        "pygeoif/types.py:125"
+      ],
+      "function_hash": "6c76c15ba4a5b514c0df6c0bae43e6a783a7153a3442e5642416e69772cde83b",
+      "history": [],
+      "last_reason": "_check_interface has already returned False when the two feature sequences differ in length, so strict mode can never raise and both forms yield the same pairs. Only a contract-breaking stand-in could tell them apart, such as one whose features change between accesses or whose len disagrees with it\u2026",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_31",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "strict=True is removed from the zip over the two feature sequences."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73",
+        "pygeoif/types.py": "5bd419c3966941042ab1c8c90548dfdd8c3a13e4"
+      },
+      "evidence": [
+        "pygeoif/feature.py:180",
+        "pygeoif/feature.py:237",
+        "pygeoif/feature.py:186",
+        "pygeoif/types.py:125"
+      ],
+      "function_hash": "6c76c15ba4a5b514c0df6c0bae43e6a783a7153a3442e5642416e69772cde83b",
+      "history": [],
+      "last_reason": "_check_interface guarantees equal lengths before the zip runs, so strict=False and strict=True behave the same for any conforming Sequence of features. Only a contract-breaking stand-in with inconsistent len, iteration or repeated access could tell them apart.",
+      "mutant": "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_32",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "zip(strict=True) becomes zip(strict=False) over the two feature sequences."
+    }
+  ],
+  "version": 2
+}

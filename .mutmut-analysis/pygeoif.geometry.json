@@ -1,0 +1,32 @@
+{
+  "module": "pygeoif.geometry",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pygeoif/geometry.py": "a62c272a69901f1fe85f4b472d74d0f74c69a706"
+      },
+      "evidence": [
+        "pygeoif/geometry.py:97",
+        "pygeoif/geometry.py:103",
+        "pygeoif/geometry.py:109",
+        "pygeoif/functions.py:168",
+        "pygeoif/functions.py:177",
+        "pygeoif/functions.py:179",
+        "pygeoif/geometry.py:1105"
+      ],
+      "function_hash": "9b231fcd71b7e69fd57f7f220b7b3f60659881475419ecd3f76f0a514e68bf9b",
+      "history": [],
+      "last_reason": "The two versions differ only when exactly one geo interface lacks \"coordinates\". If the other side lacks it, other_geo.get(\"coordinates\") is None. compare_coordinates(tuple, None) then skips the iterable branch, math.isclose raises TypeError and it returns False, so all(...) is False. If other_geo \u2026",
+      "mutant": "pygeoif.geometry.x\u01c1_Geometry\u01c1__eq____mutmut_11",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The guard `\"coordinates\" not in my_geo or \"coordinates\" not in other_geo` is changed to use `and`, so it no longer returns early when only one side lacks coord\u2026"
+    }
+  ],
+  "version": 2
+}

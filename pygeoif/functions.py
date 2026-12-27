@@ -175,7 +175,7 @@ def compare_coordinates(
         )
     try:
         return math.isclose(a=cast("float", coords), b=cast("float", other))
-    except TypeError:
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
@@ -192,16 +192,9 @@ def compare_geo_interface(
         if first_type == "GeometryCollection":
             first_geometries = cast("GeoCollectionInterface", first)["geometries"]
             second_geometries = cast("GeoCollectionInterface", second)["geometries"]
-            return all(
+            return len(first_geometries) == len(second_geometries) and all(
                 compare_geo_interface(first=g1, second=g2)
-                for g1, g2 in zip_longest(
-                    first_geometries,
-                    second_geometries,
-                    fillvalue=cast(
-                        "GeoInterface | GeoCollectionInterface",
-                        {"type": None, "coordinates": ()},
-                    ),
-                )
+                for g1, g2 in zip(first_geometries, second_geometries, strict=True)
             )
         return compare_coordinates(
             coords=cast("GeoInterface", first)["coordinates"],

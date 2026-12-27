@@ -1,0 +1,174 @@
+{
+  "module": "pygeoif.functions",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73",
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pygeoif/geometry.py": "a62c272a69901f1fe85f4b472d74d0f74c69a706"
+      },
+      "evidence": [
+        "pygeoif/functions.py:168",
+        "pygeoif/functions.py:174",
+        "pygeoif/functions.py:177",
+        "pygeoif/functions.py:178",
+        "pygeoif/feature.py:51",
+        "pygeoif/geometry.py:103"
+      ],
+      "function_hash": "ace90bc547215006c0b6aff3fe9eb391f45f808546a929852a81192f253521ad",
+      "history": [],
+      "last_reason": "A padded position is compared with math.isclose, or falls through to it when the other side is iterable, because neither nan nor None is Iterable. isclose with nan is False. isclose with None raises TypeError, which is caught and returns False. Both values therefore make all() False for every coord\u2026",
+      "mutant": "pygeoif.functions.x_compare_coordinates__mutmut_23",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The zip_longest padding value for unequal-length sequences changes from math.nan to None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/feature.py": "645539bab127954959e25c49ac4fd5ce8ba20e73",
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pygeoif/geometry.py": "a62c272a69901f1fe85f4b472d74d0f74c69a706"
+      },
+      "evidence": [
+        "pygeoif/functions.py:168",
+        "pygeoif/functions.py:174",
+        "pygeoif/functions.py:177",
+        "pygeoif/functions.py:178",
+        "pygeoif/feature.py:51",
+        "pygeoif/geometry.py:103"
+      ],
+      "function_hash": "ace90bc547215006c0b6aff3fe9eb391f45f808546a929852a81192f253521ad",
+      "history": [],
+      "last_reason": "This behaves the same as mutant 23. A padded None is not Iterable, so it reaches math.isclose, which raises TypeError. That is caught and returns False, the same result as comparing with nan. Unequal-length sequences compare unequal either way, and zip_longest never pads both sides at once. Only a \u2026",
+      "mutant": "pygeoif.functions.x_compare_coordinates__mutmut_26",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The fillvalue=math.nan argument to zip_longest is removed, so it pads with the default None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pygeoif/geometry.py": "a62c272a69901f1fe85f4b472d74d0f74c69a706",
+        "pygeoif/types.py": "5bd419c3966941042ab1c8c90548dfdd8c3a13e4"
+      },
+      "evidence": [
+        "pygeoif/functions.py:195",
+        "pygeoif/functions.py:197",
+        "pygeoif/types.py:106",
+        "pygeoif/geometry.py:1124"
+      ],
+      "function_hash": "58e2b186f3c761fdda866b8513d2de03a930d5c3f9565fab3937eebe6b7dc05a",
+      "history": [],
+      "last_reason": "zip is only reached when len(first_geometries) == len(second_geometries), because the `and` short-circuits otherwise. geometries is typed as a Sequence, so iteration yields len() items and strict can never raise. The only way to see a difference is an object whose __len__ disagrees with its iterati\u2026",
+      "mutant": "pygeoif.functions.x_compare_geo_interface__mutmut_45",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "Drops strict=True from the zip over the two geometry collections' members; zip then defaults to strict=False."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pygeoif/geometry.py": "a62c272a69901f1fe85f4b472d74d0f74c69a706",
+        "pygeoif/types.py": "5bd419c3966941042ab1c8c90548dfdd8c3a13e4"
+      },
+      "evidence": [
+        "pygeoif/functions.py:195",
+        "pygeoif/functions.py:197",
+        "pygeoif/types.py:106",
+        "pygeoif/geometry.py:1124"
+      ],
+      "function_hash": "58e2b186f3c761fdda866b8513d2de03a930d5c3f9565fab3937eebe6b7dc05a",
+      "history": [],
+      "last_reason": "The length check just before the zip guarantees equally long Sequences whenever zip runs, so strict=True and strict=False give the same pairs and never raise. Only a contract-breaking object whose __len__ disagrees with its iteration could tell them apart.",
+      "mutant": "pygeoif.functions.x_compare_geo_interface__mutmut_46",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "Changes strict=True to strict=False in the zip over the two geometry collections' members."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d"
+      },
+      "evidence": [
+        "pygeoif/functions.py:148",
+        "pygeoif/functions.py:126",
+        "pygeoif/functions.py:131",
+        "pygeoif/functions.py:154",
+        "pygeoif/functions.py:156",
+        "pygeoif/functions.py:158"
+      ],
+      "function_hash": "faf71188a72ffc41091d8dd3bf823f6824d589461ce344d248392406968b5056",
+      "history": [],
+      "last_reason": "Only inputs with exactly two distinct points [a, b] (sorted, deduplicated) take a different path. _hull never calls _orientation or pops with two points, because the stack holds fewer than 2 items at each check. So upper is [a, b] and lower is [b, a], built from the same point objects. Both have le\u2026",
+      "mutant": "pygeoif.functions.x_convex_hull__mutmut_4",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The early return guard `len(points) <= 2` becomes `< 2`, so two-point inputs go through the hull construction instead of returning early."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pygeoif/types.py": "5bd419c3966941042ab1c8c90548dfdd8c3a13e4"
+      },
+      "evidence": [
+        "pygeoif/functions.py:222",
+        "pygeoif/functions.py:225",
+        "pygeoif/functions.py:230",
+        "pygeoif/types.py:30"
+      ],
+      "function_hash": "29464463038e1409667de220d6f5d4504d56f5f8d4fe60f2ff231a1e62c21c48",
+      "history": [],
+      "last_reason": "Only the equal-length case changes branch. With equal lengths, zip_longest never uses fillvalue and yields the same pairs as zip, so both branches build the same tuple of c + m. PointType is a tuple type, so len() matches what iteration yields.",
+      "mutant": "pygeoif.functions.x_move_coordinate__mutmut_1",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "`len(coordinate) < len(move_by)` becomes `<=`, so equal-length inputs take the zip_longest branch instead of the zip branch."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d",
+        "pyproject.toml": "7ec461311b63d54b80a05c25490ee5dd58851131"
+      },
+      "evidence": [
+        "pygeoif/functions.py:230",
+        "pyproject.toml:48"
+      ],
+      "function_hash": "29464463038e1409667de220d6f5d4504d56f5f8d4fe60f2ff231a1e62c21c48",
+      "history": [],
+      "last_reason": "False is the default of zip's strict parameter, and the project requires Python 3.11 or newer, so the call behaves identically for every input.",
+      "mutant": "pygeoif.functions.x_move_coordinate__mutmut_32",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "The explicit `strict=False` argument is removed from zip()."
+    }
+  ],
+  "version": 2
+}

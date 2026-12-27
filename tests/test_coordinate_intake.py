@@ -345,3 +345,87 @@ def test_a_named_tuple_called_point_is_still_a_tuple() -> None:
     assert geometry.LineString([Point(1, 2), Point(3, 4)]).wkt == (
         "LINESTRING (1 2, 3 4)"
     )
+
+
+@pytest.mark.parametrize("coordinates", [[], [(1, 2), (3, 4)]])
+def test_other_geometry_is_not_accepted_as_a_point(coordinates) -> None:
+    """
+    A geometry that is not a Point is rejected where a point is expected.
+
+    In particular an empty LineString must not silently become an empty Point.
+    """
+    line = geometry.LineString(coordinates)
+
+    with pytest.raises(TypeError):
+        geometry.Point(line)
+
+
+@pytest.mark.parametrize("value", [{1, 2}, {1: 0, 2: 0}, b"ab"])
+def test_point_from_an_unordered_or_binary_value_is_rejected(value) -> None:
+    """
+    A single argument to Point must be a Point or a tuple or list of numbers.
+
+    Otherwise a set, dict or bytes silently becomes a geometry with arbitrary
+    coordinates (source: pygeoif/coordinates.py).
+    """
+    with pytest.raises(TypeError):
+        geometry.Point(value)
+
+
+class ForeignPointWithoutIsEmpty:
+    """A point of another library, which does not say whether it is empty."""
+
+    geom_type = "Point"
+    has_z = False
+    x = 1
+    y = 2
+
+
+def test_point_of_another_library_without_is_empty_is_kept_in_a_line() -> None:
+    """
+    Another library's point without is_empty is not empty, so a line keeps it.
+
+    Source: pygeoif/coordinates.py (_is_geometry docstring).
+    """
+    line = geometry.LineString([ForeignPointWithoutIsEmpty(), (3, 4)])
+
+    assert line.wkt == "LINESTRING (1 2, 3 4)"
+
+
+def test_point_of_another_library_without_is_empty_is_read() -> None:
+    """
+    Another library's point without is_empty keeps its coordinates.
+
+    It must not crash or become an empty point (source: pygeoif/coordinates.py).
+    """
+    point = geometry.Point(ForeignPointWithoutIsEmpty())
+
+    assert point.wkt == "POINT (1 2)"
+
+
+def test_three_dimensional_point_keeps_its_z_value() -> None:
+    """A geometry built from a 3D Point must not silently lose its elevation."""
+    point = geometry.Point(geometry.Point(1, 2, 3))
+
+    assert point.wkt == "POINT Z (1 2 3)"
+
+
+def test_rejected_point_is_named_in_the_error() -> None:
+    """No business rule could be found for this behaviour."""
+    with pytest.raises(TypeError, match="Expected a Point or two or three numbers"):
+        geometry.Point("12")
+
+
+def test_wrapped_point_rejection_message() -> None:
+    """No business rule could be found for this behaviour."""
+    with pytest.raises(TypeError, match=r"^A Point needs two or three coordinates$"):
+        geometry.Point.from_coordinates([[(1, 2)]])
+
+
+def test_z_with_single_point_argument_rejection_message() -> None:
+    """No business rule could be found for this behaviour."""
+    with pytest.raises(
+        TypeError,
+        match=r"^z can not be combined with a single point argument$",
+    ):
+        geometry.Point((1, 2), z=3)
