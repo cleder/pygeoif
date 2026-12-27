@@ -36,6 +36,44 @@ Poly2d = tuple[Line2D, Sequence[Line2D]] | tuple[Line2D]
 Poly3d = tuple[Line3D, Sequence[Line3D]] | tuple[Line3D]
 PolygonType = Poly2d | Poly3d
 
+
+# Protocols rather than the classes of pygeoif.geometry, which imports this module,
+# so that the types also resolve at runtime.
+class _PointLike(Protocol):
+    @property
+    def geom_type(self) -> str:
+        """Return the geom_type."""
+
+    @property
+    def x(self) -> float:
+        """Return the x."""
+
+    @property
+    def y(self) -> float:
+        """Return the y."""
+
+
+class _PolygonLike(Protocol):
+    @property
+    def geom_type(self) -> str:
+        """Return the geom_type."""
+
+    @property
+    def exterior(self) -> Any:  # noqa: ANN401
+        """Return the exterior."""
+
+    @property
+    def interiors(self) -> Any:  # noqa: ANN401
+        """Return the interiors."""
+
+
+# what the constructors take in addition to plain coordinates
+PointInputType = PointType | _PointLike
+LineInputType = Sequence[PointInputType]
+PolygonInputType = (
+    _PolygonLike | tuple[LineInputType, Sequence[LineInputType]] | tuple[LineInputType]
+)
+
 MultiGeometryType = Sequence[PointType | LineType | PolygonType]
 Bounds = tuple[float, float, float, float]
 
@@ -117,11 +155,14 @@ __all__ = [
     "GeoInterface",
     "GeoType",
     "Interiors",
+    "LineInputType",
     "LineType",
     "MultiCoordinatesType",
     "MultiGeometryType",
     "Point2D",
     "Point3D",
+    "PointInputType",
     "PointType",
+    "PolygonInputType",
     "PolygonType",
 ]

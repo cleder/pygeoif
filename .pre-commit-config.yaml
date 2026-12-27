@@ -36,13 +36,10 @@ repos:
     hooks:
       - id: ruff-check
       - id: ruff-format
-  - repo: https://github.com/PyCQA/flake8
-    rev: 7.5.0
+  - repo: https://github.com/rohaquinlop/complexipy-pre-commit
+    rev: v9.0.0
     hooks:
-      - id: flake8
-        exclude: ^docs/
-        additional_dependencies:
-          - flake8-cognitive-complexity
+      - id: complexipy
   - repo: https://github.com/facebook/pyrefly-pre-commit
     rev: 1.1.1
     hooks:
@@ -78,8 +75,4 @@ repos:
     rev: "5.1b1"
     hooks:
       - id: pyroma
-  - repo: https://github.com/rohaquinlop/complexipy-pre-commit
-    rev: v9.0.0
-    hooks:
-      - id: complexipy
 ...

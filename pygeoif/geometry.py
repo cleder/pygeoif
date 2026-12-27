@@ -23,28 +23,40 @@ import warnings
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
+from types import EllipsisType
 from typing import Any
 from typing import NoReturn
 from typing import Union
 from typing import cast
+from typing import overload
 
 from typing_extensions import override
 
+from pygeoif.coordinates import line_points
+from pygeoif.coordinates import normalise_point
+from pygeoif.coordinates import point_values
+from pygeoif.coordinates import polygon_rings
+from pygeoif.coordinates import unique_lines
+from pygeoif.coordinates import unique_points
+from pygeoif.coordinates import unique_polygons
+from pygeoif.coordinates import unpacked
 from pygeoif.exceptions import DimensionError
 from pygeoif.functions import centroid
 from pygeoif.functions import compare_coordinates
 from pygeoif.functions import compare_geo_interface
 from pygeoif.functions import convex_hull
-from pygeoif.functions import dedupe
 from pygeoif.functions import signed_area
 from pygeoif.types import Bounds
 from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeomType
 from pygeoif.types import GeoType
+from pygeoif.types import LineInputType
 from pygeoif.types import LineType
 from pygeoif.types import Point2D
+from pygeoif.types import PointInputType
 from pygeoif.types import PointType
+from pygeoif.types import PolygonInputType
 from pygeoif.types import PolygonType
 
 
@@ -243,7 +255,18 @@ class Point(_Geometry):
 
     """
 
-    def __init__(self, x: float, y: float, z: float | None = None) -> None:
+    @overload
+    def __init__(self, x: float, y: float, z: float | None = None) -> None: ...
+
+    @overload
+    def __init__(self, x: "Point | tuple[float, ...] | list[float]") -> None: ...
+
+    def __init__(
+        self,
+        x: "float | Point | tuple[float, ...] | list[float]",
+        y: float | EllipsisType | None = ...,
+        z: float | None = None,
+    ) -> None:
         """
         Initialize a Point.
 
@@ -251,8 +274,15 @@ class Point(_Geometry):
         ----------
         2 or 3 coordinate parameters: x, y, [z] : float
             Easting, northing, and elevation.
+            Alternatively a single Point or sequence of these values.
 
         """
+        if y is Ellipsis:
+            if z is not None:
+                msg = "z can not be combined with a single point argument"
+                raise TypeError(msg)
+            x, y, *rest = point_values(x)
+            z = rest[0] if rest else None
         geoms = (x, y, z) if z is not None else (x, y)
         object.__setattr__(
             self,
@@ -324,13 +354,14 @@ class Point(_Geometry):
     @classmethod
     def from_coordinates(cls, coordinates: Sequence[PointType]) -> "Point":
         """Construct a point from coordinates."""
-        return cls(*coordinates[0])
+        return cls(*unpacked(coordinates[0]))
 
     @classmethod
     @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "Point":
         cls._check_dict(geo_interface)
-        return cls(*cast("PointType", geo_interface["coordinates"]))
+        coordinates = cast("Sequence[float]", geo_interface["coordinates"])
+        return cls(*unpacked(coordinates))
 
     @override
     def _get_bounds(self) -> Bounds:
@@ -355,7 +386,7 @@ class LineString(_Geometry):
 
     """
 
-    def __init__(self, coordinates: LineType) -> None:
+    def __init__(self, coordinates: LineInputType) -> None:
         """
         Initialize a Linestring.
 
@@ -443,20 +474,9 @@ class LineString(_Geometry):
         return cls(cast("LineType", geo_interface["coordinates"]))
 
     @staticmethod
-    def _set_geoms(coordinates: LineType) -> tuple[Point, ...]:
-        geoms = []
-        last_len = None
-        for coord in dedupe(coordinates):
-            if len(coord) != last_len and last_len is not None:
-                msg = "All coordinates must have the same dimension"
-                raise DimensionError(
-                    msg,
-                )
-            last_len = len(coord)
-            point = Point(*coord)
-            if point:
-                geoms.append(point)
-        return tuple(geoms)
+    def _set_geoms(coordinates: LineInputType) -> tuple[Point, ...]:
+        points = (Point(*unpacked(coord)) for coord in line_points(coordinates))
+        return tuple(point for point in points if point)
 
     @override
     def _get_bounds(self) -> Bounds:
@@ -484,7 +504,7 @@ class LinearRing(LineString):
     A Linear Ring is self closing
     """
 
-    def __init__(self, coordinates: LineType) -> None:
+    def __init__(self, coordinates: LineInputType) -> None:
         """
         Initialize a LinearRing.
 
@@ -539,8 +559,8 @@ class Polygon(_Geometry):
 
     def __init__(
         self,
-        shell: LineType,
-        holes: Sequence[LineType] | None = None,
+        shell: LineInputType,
+        holes: Sequence[LineInputType] | None = None,
     ) -> None:
         """
         Initialize the polygon.
@@ -737,7 +757,7 @@ class MultiPoint(_MultiGeometry):
 
     """
 
-    def __init__(self, points: Sequence[PointType], unique: bool = False) -> None:
+    def __init__(self, points: Sequence[PointInputType], unique: bool = False) -> None:
         """
         Create a collection of one or more points.
 
@@ -761,16 +781,12 @@ class MultiPoint(_MultiGeometry):
 
         """
         if unique:
-            unique_points: list[PointType] = []
-            seen: set[Any] = set()
-            for point in points:
-                key = tuple(point)
-                if key in seen:
-                    continue
-                seen.add(key)
-                unique_points.append(point)
-            points = unique_points
-        object.__setattr__(self, "_geoms", tuple(Point(*point) for point in points))
+            points = unique_points(points)
+        object.__setattr__(
+            self,
+            "_geoms",
+            tuple(Point(*unpacked(normalise_point(p))) for p in points),
+        )
 
     def __len__(self) -> int:
         """Return the number of points in this MultiPoint."""
@@ -846,7 +862,7 @@ class MultiLineString(_MultiGeometry):
 
     """
 
-    def __init__(self, lines: Sequence[LineType], unique: bool = False) -> None:
+    def __init__(self, lines: Sequence[LineInputType], unique: bool = False) -> None:
         """
         Initialize the MultiLineString.
 
@@ -866,15 +882,7 @@ class MultiLineString(_MultiGeometry):
 
         """
         if unique:
-            unique_lines: list[LineType] = []
-            seen: set[Any] = set()
-            for line in lines:
-                key = tuple(line)
-                if key in seen:
-                    continue
-                seen.add(key)
-                unique_lines.append(line)
-            lines = unique_lines
+            lines = unique_lines(lines)
         object.__setattr__(self, "_geoms", tuple(LineString(line) for line in lines))
 
     def __len__(self) -> int:
@@ -929,18 +937,6 @@ class MultiLineString(_MultiGeometry):
             yield from geom._prepare_hull()  # noqa: SLF001
 
 
-def _unique_polygons(polygons: Sequence[PolygonType]) -> list[PolygonType]:
-    """Remove duplicate polygons, keeping the order of first appearance."""
-    unique: dict[tuple[tuple[tuple[float, ...], ...], ...], PolygonType] = {}
-    for polygon in polygons:
-        holes = polygon[1] if len(polygon) == 2 else ()  # noqa: PLR2004
-        key = tuple(
-            tuple(tuple(point) for point in ring) for ring in (polygon[0], *holes)
-        )
-        unique.setdefault(key, polygon)
-    return list(unique.values())
-
-
 class MultiPolygon(_MultiGeometry):
     """
     A collection of one or more polygons.
@@ -955,7 +951,11 @@ class MultiPolygon(_MultiGeometry):
 
     """
 
-    def __init__(self, polygons: Sequence[PolygonType], unique: bool = False) -> None:
+    def __init__(
+        self,
+        polygons: Sequence[PolygonInputType],
+        unique: bool = False,
+    ) -> None:
         """
         Initialize a Multipolygon.
 
@@ -987,18 +987,13 @@ class MultiPolygon(_MultiGeometry):
 
         """
         if unique:
-            polygons = _unique_polygons(polygons)
+            polygons = unique_polygons(polygons)
 
+        rings = (polygon_rings(polygon) for polygon in polygons)
         object.__setattr__(
             self,
             "_geoms",
-            tuple(
-                Polygon(
-                    shell=polygon[0],
-                    holes=polygon[1] if len(polygon) == 2 else None,  # noqa: PLR2004
-                )
-                for polygon in polygons
-            ),
+            tuple(Polygon(shell=shell, holes=holes) for shell, holes in rings),
         )
 
     def __len__(self) -> int:

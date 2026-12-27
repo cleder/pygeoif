@@ -1,0 +1,99 @@
+"""The constructor forms give the same geometries as the coordinates do."""
+
+import pytest
+from hypothesis import HealthCheck
+from hypothesis import given
+from hypothesis import settings
+from hypothesis import strategies as st
+
+from pygeoif import geometry
+from pygeoif.hypothesis.strategies import line_coords
+from pygeoif.hypothesis.strategies import point_coords
+from pygeoif.hypothesis.strategies import polygons
+from pygeoif.types import LineType
+from pygeoif.types import PointType
+
+
+@given(point_coords())
+def test_point_from_one_argument(coords: PointType) -> None:
+    point = geometry.Point(*coords)
+
+    assert geometry.Point(coords).wkt == point.wkt
+    assert geometry.Point(list(coords)).wkt == point.wkt
+    assert geometry.Point(point).wkt == point.wkt
+
+
+@given(line_coords(min_points=1, max_points=10))
+def test_points_as_coordinates(coords: LineType) -> None:
+    points = [geometry.Point(*c) for c in coords]
+
+    assert geometry.LineString(points).wkt == geometry.LineString(coords).wkt
+    assert geometry.MultiPoint(points).wkt == geometry.MultiPoint(coords).wkt
+
+
+@given(line_coords(min_points=1, max_points=10), st.data())
+def test_tuples_and_lists_are_alike(coords: LineType, data: st.DataObject) -> None:
+    mixed = [list(c) if data.draw(st.booleans()) else c for c in coords]
+    repeated = [item for c in mixed for item in (c, tuple(c))]
+
+    assert geometry.LineString(repeated).wkt == geometry.LineString(coords).wkt
+
+
+# the polygons strategy rejects many of its draws
+@settings(suppress_health_check=[HealthCheck.filter_too_much])
+@given(st.lists(polygons(max_points=8, max_interiors=2, has_z=False), max_size=3))
+def test_multipolygon_from_polygons(members: list[geometry.Polygon]) -> None:
+    expected = geometry.MultiPolygon.from_polygons(*members)
+
+    assert geometry.MultiPolygon(members).wkt == expected.wkt
+    assert (
+        geometry.MultiPolygon(members, unique=True).wkt
+        == geometry.MultiPolygon.from_polygons(*members, unique=True).wkt
+    )
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False))
+def test_points_in_rings_polygons_and_lines(coords: LineType) -> None:
+    points = [geometry.Point(*c) for c in coords]
+
+    assert geometry.LinearRing(points).wkt == geometry.LinearRing(coords).wkt
+    assert geometry.Polygon(points).wkt == geometry.Polygon(coords).wkt
+    assert (
+        geometry.MultiLineString([points]).wkt == geometry.MultiLineString([coords]).wkt
+    )
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False), st.data())
+def test_unique_does_not_depend_on_the_form(
+    coords: LineType,
+    data: st.DataObject,
+) -> None:
+    forms = st.sampled_from(["tuple", "list", "Point"])
+    other: list[PointType | list[float] | geometry.Point] = []
+    for c in coords:
+        form = data.draw(forms)
+        point = geometry.Point(*c)
+        other.append({"tuple": c, "list": list(c), "Point": point}[form])
+
+    assert (
+        geometry.MultiPoint([*coords, *other], unique=True).wkt
+        == geometry.MultiPoint(coords, unique=True).wkt
+    )
+    assert (
+        geometry.MultiLineString([coords, other], unique=True).wkt
+        == geometry.MultiLineString([coords]).wkt
+    )
+    assert (
+        geometry.MultiPolygon([(coords,), (other,)], unique=True).wkt
+        == geometry.MultiPolygon([(coords,)]).wkt
+    )
+
+
+@given(point_coords())
+def test_wrapped_points_and_extra_z_are_rejected(coords: PointType) -> None:
+    with pytest.raises(TypeError):
+        geometry.LineString([[coords], [coords]])
+    with pytest.raises(TypeError):
+        geometry.MultiPoint([(coords,)])
+    with pytest.raises(TypeError):
+        geometry.Point(coords, z=1)
