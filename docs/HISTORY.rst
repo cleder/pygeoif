@@ -17,6 +17,8 @@ Changelog
 - fix ``centroid`` and ``signed_area`` losing precision for coordinates far from the
   origin, which made ``LinearRing.centroid`` silently inaccurate or ``None`` for valid
   rings in projected coordinate systems with a large false easting/northing.
+- fix ``convex_hull`` returning incorrect vertices when the orientation calculation
+  overflows or underflows (#453).
 - fix WKT parsing for coordinates with a plus sign.
 - ``from_wkt`` raises ``WKTParserError`` for all invalid coordinate values,
   including the ones which raised ``DimensionError``, ``ValueError``,

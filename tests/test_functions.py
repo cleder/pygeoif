@@ -176,6 +176,50 @@ def test_empty_hull() -> None:
     assert convex_hull([]) == []
 
 
+def test_hull_excludes_interior_points_when_products_overflow() -> None:
+    a, b, c = (0.0, 0.0), (4e200, 0.0), (2e200, 4e200)
+    points = [a, b, c, (2e200, 1e200), (1e200, 5e199)]
+
+    assert convex_hull(points) == (a, b, c, a)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e200, 10**400])
+def test_hull_of_collinear_points_at_different_scales(scale: float) -> None:
+    a, b, c = (0, 0), (scale, scale), (2 * scale, 2 * scale)
+
+    assert convex_hull([a, b, c]) == [a, c]
+
+
+def test_hull_of_horizontal_points() -> None:
+    assert convex_hull([(0.0, 1.0), (1.0, 1.0), (2.0, 1.0)]) == [(0, 1), (2, 1)]
+
+
+def test_hull_when_coordinate_difference_overflows() -> None:
+    a, b, c = (-1e308, 0.0), (9e307, 1.0), (1e308, 1.0)
+
+    assert convex_hull([a, b, c]) == (a, c, b, a)
+
+
+def test_hull_when_products_underflow_to_zero() -> None:
+    a, b, c = (0.0, 0.0), (1e-200, 0.0), (0.0, 1e-200)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_products_round_to_the_same_subnormal() -> None:
+    scale = 2.0**-538
+    a, b, c = (0.0, 0.0), (2 * scale, scale), (5 * scale, 3 * scale)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_with_an_infinite_coordinate() -> None:
+    """Keep the original behaviour for non-finite inputs."""
+    a, b, c = (0.0, 0.0), (1.0, 1.0), (2.0, math.inf)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
 def test_point() -> None:
     pts = [(0, 0)]
 

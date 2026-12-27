@@ -207,6 +207,26 @@ def test_fuzz_convex_hull(points: list[tuple[float, float]]) -> None:
 
 
 @given(
+    points=st.lists(
+        st.tuples(st.integers(-32, 32), st.integers(-32, 32)),
+        min_size=3,
+        max_size=20,
+    ),
+    exponent=st.integers(-1074, 1018),
+)
+def test_hull_is_invariant_under_binary_scaling(
+    points: list[tuple[int, int]],
+    exponent: int,
+) -> None:
+    """Scale small integers exactly, even at the limits of the float range."""
+    scale = 2.0**exponent
+    expected = pygeoif.functions.convex_hull(points)
+    scaled = pygeoif.functions.convex_hull((x * scale, y * scale) for x, y in points)
+
+    assert [(p[0] / scale, p[1] / scale) for p in scaled] == list(expected)
+
+
+@given(
     coords=st.one_of(
         st.lists(st.tuples(st.floats(), st.floats())),
         st.lists(st.tuples(st.floats(), st.floats(), st.floats())),

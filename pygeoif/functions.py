@@ -19,8 +19,10 @@
 
 import math
 from collections.abc import Iterable
+from fractions import Fraction
 from itertools import groupby
 from itertools import zip_longest
+from sys import float_info
 from typing import Any
 from typing import cast
 
@@ -116,7 +118,26 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     positive if clockwise
 
     """
-    return (q[1] - p[1]) * (r[0] - q[0]) - (q[0] - p[0]) * (r[1] - q[1])
+    left = (q[1] - p[1]) * (r[0] - q[0])
+    right = (q[0] - p[0]) * (r[1] - q[1])
+    turn = left - right
+    if not isinstance(turn, float) or float_info.min <= abs(turn) < math.inf:
+        return turn
+    # Equal products outside the underflow range are common on straight lines.
+    if turn == 0 and abs(left) > float_info.min:
+        return 0
+    if not math.isfinite(turn) and not all(map(math.isfinite, (*p, *q, *r))):
+        return turn
+    if p[0] == q[0] == r[0] or p[1] == q[1] == r[1]:
+        return 0
+
+    # Even a difference can overflow. Recompute from the original coordinates
+    # and keep only the sign so the result cannot overflow or underflow again.
+    px, py = map(Fraction, p)
+    qx, qy = map(Fraction, q)
+    rx, ry = map(Fraction, r)
+    exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
+    return (exact > 0) - (exact < 0)
 
 
 def _hull(points: Iterable[Point2D]) -> list[Point2D]:
