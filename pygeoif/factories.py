@@ -16,6 +16,7 @@
 #   Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """Geometry Factories."""
 
+import math
 import re
 from re import Pattern
 from typing import Any
@@ -351,6 +352,31 @@ def mapping(
     return ob.__geo_interface__
 
 
+def _empty_geometry(
+    context: GeoType | GeoCollectionType,
+) -> Geometry | GeometryCollection | None:
+    if isinstance(context, GeometryCollection) and context.is_empty:
+        return GeometryCollection(())
+    if isinstance(context, Point) and context.is_empty:
+        return type(context)(math.nan, math.nan)
+    if (
+        isinstance(
+            context,
+            (
+                LineString,
+                LinearRing,
+                Polygon,
+                MultiPoint,
+                MultiLineString,
+                MultiPolygon,
+            ),
+        )
+        and context.is_empty
+    ):
+        return type(context)(())
+    return None
+
+
 def force_2d(
     context: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
@@ -364,6 +390,8 @@ def force_2d(
     >>> force_2d(LineString([(0, 0, 0), (0, 1, 1), (1, 1, 2)]))
     LineString(((0, 0), (0, 1), (1, 1)))
     """
+    if (empty := _empty_geometry(context)) is not None:
+        return empty
     geometry = mapping(context)
     return shape(move_geo_interface(geometry, (0, 0)))
 
@@ -384,6 +412,8 @@ def force_3d(
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
+    if (empty := _empty_geometry(context)) is not None:
+        return empty
     geometry = mapping(context)
     return shape(move_geo_interface(geometry, (0, 0, z)))
 

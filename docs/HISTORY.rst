@@ -4,6 +4,8 @@ Changelog
 1.7.0 (unreleased)
 --------------------
 
+- fix ``force_2d`` and ``force_3d`` raising ``AttributeError`` for empty
+  geometries.
 - fix ``compare_coordinates`` raising ``OverflowError`` or ``ValueError`` instead
   of returning ``False`` for values which cannot be converted to ``float``, such as
   those in the ``__geo_interface__`` of another object compared with ``==``.
