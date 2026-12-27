@@ -33,6 +33,32 @@ class TestFeature:
         assert self.f1 == feature.Feature(self.a)
         assert self.f3 == feature.Feature(self.a, {}, feature_id="1")
 
+    def test_feature_eq_with_properties(self) -> None:
+        """
+        Features with the same geometry and non-empty properties are equal.
+
+        Otherwise users cannot match or deduplicate features that carry attributes.
+        """
+        assert feature.Feature(self.a, {"name": "a"}) == feature.Feature(
+            self.a,
+            {"name": "a"},
+        )
+
+    def test_missing_properties_equal_empty_properties(self) -> None:
+        """
+        "properties" is optional in a GeoJSON-like feature interface.
+
+        A feature that omits it must equal the same feature with empty properties.
+        """
+        without = cast(
+            "GeoFeatureInterface",
+            {"type": "Feature", "geometry": self.a.__geo_interface__},
+        )
+        empty = self.f1.__geo_interface__
+
+        assert feature.feature_geo_interface_equals(without, empty)
+        assert feature.feature_geo_interface_equals(empty, without)
+
     def test_feature_with_nested_collection(self) -> None:
         nested = geometry.GeometryCollection([geometry.GeometryCollection([self.a])])
         first = feature.Feature(nested, {"name": "a"}, feature_id=1)

@@ -11,6 +11,7 @@ venv/
 .venv/
 coverage.xml
 .mutmut-cache
+mutants/
 .watchmanconfig
 html/
 .dccache

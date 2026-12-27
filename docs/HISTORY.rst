@@ -4,6 +4,11 @@ Changelog
 1.7.0 (unreleased)
 --------------------
 
+- fix ``compare_coordinates`` raising ``OverflowError`` or ``ValueError`` instead
+  of returning ``False`` for values which cannot be converted to ``float``, such as
+  those in the ``__geo_interface__`` of another object compared with ``==``.
+- fix ``compare_geo_interface`` reporting geometry collections of different length
+  as equal when the extra member has the type ``None`` and no coordinates.
 - replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
 - fix ``centroid`` and ``signed_area`` losing precision for coordinates far from the
   origin, which made ``LinearRing.centroid`` silently inaccurate or ``None`` for valid
