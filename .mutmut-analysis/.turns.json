@@ -1,9 +1,9 @@
 {
   "pygeoif.coordinates.x__normalised__mutmut_11": 1,
   "pygeoif.coordinates.x_point_values__mutmut_18": 1,
-  "pygeoif.factories.x__multipolygon_member__mutmut_13": 1,
-  "pygeoif.factories.x_get_oriented_ring__mutmut_9": 1,
-  "pygeoif.factories.x_shape__mutmut_26": 1,
+  "pygeoif.factories.x__multipolygon_member__mutmut_13": 2,
+  "pygeoif.factories.x_get_oriented_ring__mutmut_9": 2,
+  "pygeoif.factories.x_shape__mutmut_26": 2,
   "pygeoif.feature.x_feature_geo_interface_equals__mutmut_13": 1,
   "pygeoif.feature.x_feature_geo_interface_equals__mutmut_2": 1,
   "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_11": 1,
