@@ -46,8 +46,19 @@ def num(number: str) -> float:
 
 
 def _is_geometry(value: object, geom_type: str) -> bool:
-    # by name, so that the geometries of Shapely are accepted as well
-    return getattr(value, "geom_type", None) == geom_type
+    """
+    Check whether the value is a geometry of this type.
+
+    Geometries of other libraries are recognised by their ``geom_type``, and
+    subclasses of pygeoif geometries by their base class, as their ``geom_type``
+    is the name of the subclass.
+    """
+    if getattr(value, "geom_type", None) == geom_type:
+        return True
+    return any(
+        base.__module__ == "pygeoif.geometry" and base.__name__ == geom_type
+        for base in type(value).__mro__
+    )
 
 
 def unpacked(values: Iterable[float]) -> PointType:

@@ -6,6 +6,7 @@ Some of this is accidental, the tests record it so that it does not change unnot
 
 import math
 import typing
+from typing import NamedTuple
 
 import pytest
 
@@ -312,3 +313,35 @@ def test_unique_polygons_with_the_same_rings(polygons) -> None:
 )
 def test_empty_points_do_not_count_in_a_line(coordinates, expected) -> None:
     assert geometry.LineString(coordinates).wkt == expected
+
+
+class CustomPoint(geometry.Point):
+    """A subclass of Point."""
+
+
+class CustomPolygon(geometry.Polygon):
+    """A subclass of Polygon."""
+
+
+def test_subclasses_are_accepted_like_their_base_classes() -> None:
+    points = [CustomPoint(*c) for c in RING]
+
+    assert geometry.Point(CustomPoint(1, 2)).wkt == "POINT (1 2)"
+    assert geometry.LineString(points).wkt == "LINESTRING (0 0, 1 0, 1 1)"
+    assert geometry.MultiPoint(points, unique=True).wkt == (
+        "MULTIPOINT ((0 0), (1 0), (1 1))"
+    )
+    assert geometry.MultiPolygon([CustomPolygon(RING)]).wkt == (
+        "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))"
+    )
+
+
+def test_a_named_tuple_called_point_is_still_a_tuple() -> None:
+
+    class Point(NamedTuple):
+        x: float
+        y: float
+
+    assert geometry.LineString([Point(1, 2), Point(3, 4)]).wkt == (
+        "LINESTRING (1 2, 3 4)"
+    )
