@@ -2,6 +2,7 @@
 
 ## 1.7.0 (unreleased)
 
+- fix `convex_hull` dropping vertices for coordinates of narrow float types such as `numpy.float32` (#464).
 - fix comparing features with a `GeometryCollection` raising `KeyError`, and `GeometryCollection` subclasses never being equal (#461).
 - fix `__geo_interface__` raising `AttributeError` for features with empty geometries.
   Their `geometry` is now `None` and they have no `bbox` (#462).

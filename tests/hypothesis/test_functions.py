@@ -4,6 +4,8 @@
 # and is provided under the Creative Commons Zero public domain dedication.
 
 import math
+import numbers
+from typing import cast
 
 import more_itertools
 from hypothesis import example
@@ -12,6 +14,7 @@ from hypothesis import strategies as st
 
 import pygeoif.functions
 import pygeoif.types
+from pygeoif.functions import convex_hull
 
 
 @given(
@@ -301,3 +304,61 @@ def test_area_is_translation_invariant(
     assert pygeoif.functions.centroid(moved)[1] == pygeoif.functions.centroid(closed)[1]
     if not ring:
         assert math.isnan(pygeoif.functions.centroid(moved)[0][0])
+
+
+class _NarrowFloat:
+    """A real number whose arithmetic loses everything, like an underflow."""
+
+    def __init__(self, value: float) -> None:
+        self.value = value
+
+    def __float__(self) -> float:
+        return float(self.value)
+
+    def __eq__(self, other: object) -> bool:
+        return self.value == other
+
+    __hash__ = object.__hash__
+
+    def __sub__(self, other: object) -> float:  # pragma: no cover
+        # only reached if the hull is calculated without widening
+        return 0.0
+
+
+numbers.Real.register(_NarrowFloat)
+
+
+@given(
+    st.lists(
+        st.tuples(st.integers(-100, 100), st.integers(-100, 100)),
+        min_size=3,
+        max_size=10,
+    ),
+)
+def test_convex_hull_of_narrow_floats_matches_floats(
+    coords: list[tuple[int, int]],
+) -> None:
+    narrow = [(_NarrowFloat(x), _NarrowFloat(y)) for x, y in coords]
+
+    hull = convex_hull(cast("list[tuple[float, float]]", narrow))
+
+    assert [(float(p[0]), float(p[1])) for p in hull] == [
+        (float(p[0]), float(p[1])) for p in convex_hull(coords)
+    ]
+    assert all(isinstance(p[0], _NarrowFloat) for p in hull)
+
+
+class _WideFloat(_NarrowFloat):
+    """A real number which a float cannot hold exactly."""
+
+    def __float__(self) -> float:
+        return float(self.value + 1)
+
+
+@given(st.integers(-100, 100), st.integers(-100, 100))
+def test_convex_hull_keeps_values_a_float_cannot_hold(x: int, y: int) -> None:
+    point = (_WideFloat(x), _WideFloat(y))
+
+    hull = convex_hull(cast("list[tuple[float, float]]", [point]))
+
+    assert hull[0][0] is point[0]

@@ -21,6 +21,8 @@ import math
 from collections.abc import Iterable
 from itertools import groupby
 from itertools import zip_longest
+from numbers import Rational
+from numbers import Real
 from typing import Any
 from typing import cast
 
@@ -119,6 +121,20 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     return (q[1] - p[1]) * (r[0] - q[0]) - (q[0] - p[0]) * (r[1] - q[1])
 
 
+def _widened(value: Any) -> float:  # noqa: ANN401
+    """
+    Return a real number such as numpy.float32 as a float of the same value.
+
+    Arithmetic on narrower floats underflows and overflows much earlier.
+    Integers, fractions and values which a float cannot hold are kept.
+    """
+    if isinstance(value, Real) and not isinstance(value, Rational):
+        widened = float(value)
+        if widened == value:
+            return widened
+    return cast("float", value)
+
+
 def _hull(points: Iterable[Point2D]) -> list[Point2D]:
     """Construct the upper/lower hull of a set of points."""
     stack: list[Point2D] = []
@@ -145,7 +161,14 @@ def convex_hull(points: Iterable[Point2D]) -> LineType:
         LineType: The convex hull, represented as a list of points.
 
     """
-    points = sorted(set(points))
+    # the hull is calculated with widened values and returns the points as given
+    originals = {cast("Point2D", tuple(map(_widened, p))): p for p in points}
+    hull = _monotone_chain(sorted(originals))
+    return cast("LineType", type(hull)(originals[p] for p in hull))
+
+
+def _monotone_chain(points: list[Point2D]) -> list[Point2D] | tuple[Point2D, ...]:
+    """Return the hull of sorted and unique points."""
     # No points, a single point or a line between two points
     if len(points) <= 2:  # noqa: PLR2004
         return points
@@ -157,7 +180,7 @@ def convex_hull(points: Iterable[Point2D]) -> LineType:
         # all points are in a straight line
         return upper
     # Remove duplicate points (at the end of upper and beginning of lower)
-    return dedupe(upper + lower)
+    return cast("tuple[Point2D, ...]", dedupe(upper + lower))
 
 
 def compare_coordinates(
