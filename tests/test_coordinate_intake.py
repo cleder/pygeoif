@@ -242,7 +242,6 @@ def test_point_coordinates_from_an_iterator(coordinates) -> None:
         lambda: geometry.Point(((1, 2), (3, 4))),
         lambda: geometry.Point(("1", "2")),
         lambda: geometry.Point((1, None)),
-        lambda: geometry.MultiPolygon([(RING, None)], unique=True),
     ],
 )
 def test_wrapped_or_invalid_values_are_rejected(build) -> None:

@@ -2,6 +2,13 @@
 
 ## 1.7.0 (unreleased)
 
+- fix `convex_hull` dropping vertices for coordinates of narrow float types such as `numpy.float32` (#464).
+- fix comparing features with a `GeometryCollection` raising `KeyError`, and `GeometryCollection` subclasses never being equal (#461).
+- fix `__geo_interface__` raising `AttributeError` for features with empty geometries.
+  Their `geometry` is now `None` and they have no `bbox` (#462).
+- `FeatureCollection.bounds` skips empty geometries instead of raising or returning `NaN` (#463).
+- fix `MultiPolygon(..., unique=True)` raising `TypeError` for holes given as `None` (#459).
+- fix `MultiPolygon(..., unique=True)` returning an empty geometry for Polygon objects whose coords are iterators (#460).
 - fix `force_3d` adding its z argument to existing z values instead of preserving them.
 - fix `force_2d` and `force_3d` raising `AttributeError` for empty geometries.
 - fix `compare_coordinates` raising `OverflowError` or `ValueError` instead of returning `False` for values which cannot be converted to `float`, such as those in the `__geo_interface__` of another object compared with `==`.
