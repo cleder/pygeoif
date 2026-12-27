@@ -22,6 +22,7 @@ from typing import Any
 from typing import TypeAlias
 from typing import cast
 
+from pygeoif.coordinates import num
 from pygeoif.exceptions import DimensionError
 from pygeoif.exceptions import WKTParserError
 from pygeoif.functions import move_geo_interface
@@ -153,24 +154,6 @@ def shape(
         return GeometryCollection(geometries)
     msg = f"[{geometry['type']} is not implemented"
     raise NotImplementedError(msg)
-
-
-def num(number: str) -> float:
-    """
-    Return a float or integer from a string.
-
-    Parameters
-    ----------
-    number : str
-        a string representing a number
-
-    Returns
-    -------
-    float or an integer if the string can be converted to an integer
-
-    """
-    f = float(number)
-    return int(f) if int(f) == f else f
 
 
 def _parse_groups(text: str) -> _Group:

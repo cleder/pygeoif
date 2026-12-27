@@ -1,0 +1,215 @@
+"""
+What the constructors, shape() and from_wkt() accept and raise.
+
+Some of this is accidental, the tests record it so that it does not change unnoticed.
+"""
+
+import math
+
+import pytest
+
+from pygeoif import factories
+from pygeoif import geometry
+from pygeoif.exceptions import DimensionError
+from pygeoif.exceptions import WKTParserError
+
+NAN = float("nan")
+RING = [(0, 0), (1, 0), (1, 1)]
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (lambda: geometry.Point(1, 2), "POINT (1 2)"),
+        (lambda: geometry.Point(1, 2, 3), "POINT Z (1 2 3)"),
+        (lambda: geometry.Point(1.0, 2), "POINT (1.0 2)"),
+        (lambda: geometry.Point(1, None), "POINT EMPTY"),
+        (lambda: geometry.Point(NAN, NAN), "POINT EMPTY"),
+        (lambda: geometry.LineString([]), "LINESTRING EMPTY"),
+        (lambda: geometry.LineString([(1, 2)]), "LINESTRING (1 2)"),
+        (lambda: geometry.LineString([[1, 2], [3, 4]]), "LINESTRING (1 2, 3 4)"),
+        (lambda: geometry.LineString(iter([(1, 2), (3, 4)])), "LINESTRING (1 2, 3 4)"),
+        (lambda: geometry.LineString([(1, 2), (1, 2)]), "LINESTRING (1 2)"),
+        (lambda: geometry.LineString([(NAN, NAN), (1, 2)]), "LINESTRING (1 2)"),
+        (lambda: geometry.LinearRing(RING), "LINEARRING (0 0, 1 0, 1 1, 0 0)"),
+        (lambda: geometry.Polygon(RING), "POLYGON ((0 0, 1 0, 1 1, 0 0))"),
+        (lambda: geometry.Polygon([]), "POLYGON EMPTY"),
+        (lambda: geometry.MultiPoint([(1, 2), [1, 2]]), "MULTIPOINT ((1 2), (1 2))"),
+        (
+            lambda: geometry.MultiPoint([(1, 2), [1, 2]], unique=True),
+            "MULTIPOINT ((1 2))",
+        ),
+        (
+            lambda: geometry.MultiLineString([RING, RING], unique=True),
+            "MULTILINESTRING ((0 0, 1 0, 1 1))",
+        ),
+        (
+            lambda: geometry.MultiPolygon([(RING,), (RING, [], "ignored")]),
+            "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)),((0 0, 1 0, 1 1, 0 0)))",
+        ),
+        (
+            lambda: factories.shape({"type": "Point", "coordinates": [1, 2]}),
+            "POINT (1 2)",
+        ),
+        (
+            lambda: factories.shape({"type": "Polygon", "coordinates": []}),
+            "POLYGON EMPTY",
+        ),
+    ],
+)
+def test_accepted(build, expected) -> None:
+    assert build().wkt == expected
+
+
+@pytest.mark.parametrize(
+    ("build", "error"),
+    [
+        (lambda: geometry.Point(), TypeError),  # noqa: PLW0108
+        (lambda: geometry.Point(1), TypeError),
+        (lambda: geometry.Point(1, 2, 3, 4), TypeError),  # type: ignore[call-arg]
+        (lambda: geometry.Point("1", "2").wkt, TypeError),
+        (lambda: geometry.LineString([1, 2]), TypeError),
+        (lambda: geometry.LineString(None), TypeError),
+        (lambda: geometry.LineString([(1,)]), TypeError),
+        (lambda: geometry.LineString([(1, 2, 3, 4)]), TypeError),
+        (lambda: geometry.LineString([(1, 2), (1, 2, 3)]), DimensionError),
+        (lambda: geometry.Polygon(None), TypeError),
+        (lambda: geometry.MultiPoint([(1,)]), TypeError),
+        (lambda: geometry.MultiPoint([1]), TypeError),
+        (lambda: geometry.MultiPolygon([()]), IndexError),
+        (lambda: factories.shape({}), TypeError),
+        (lambda: factories.shape({"type": "Point"}), KeyError),
+        (lambda: factories.shape({"type": "Point", "coordinates": []}), TypeError),
+        (
+            lambda: factories.shape({"type": "MultiPolygon", "coordinates": [[]]}),
+            IndexError,
+        ),
+        (
+            lambda: factories.shape({"type": "Tin", "coordinates": []}),
+            NotImplementedError,
+        ),
+        (lambda: factories.from_wkt("POINT (1)"), WKTParserError),
+        (lambda: factories.from_wkt("POINT (a b)"), WKTParserError),
+    ],
+)
+def test_rejected(build, error) -> None:
+    with pytest.raises(error):
+        build()
+
+
+@pytest.mark.parametrize(
+    ("number", "expected"),
+    [("1", 1), ("1.0", 1), ("1.5", 1.5), ("1e3", 1000)],
+)
+def test_wkt_numbers(number, expected) -> None:
+    point = factories.from_wkt(f"POINT ({number} 0)")
+
+    assert point.x == expected
+    assert type(point.x) is type(expected)
+    assert not math.isnan(point.x)
+
+
+def test_line_deduplicates_tuples_and_lists_alike() -> None:
+    line = geometry.LineString([(1, 2), [1, 2], (3, 4)])
+
+    assert line.wkt == "LINESTRING (1 2, 3 4)"
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (
+            lambda: geometry.MultiLineString(
+                [[[0, 0], [1, 1]], [(0, 0), (1, 1)]],
+                unique=True,
+            ),
+            "MULTILINESTRING ((0 0, 1 1))",
+        ),
+    ],
+)
+def test_unique_compares_tuples_and_lists_alike(build, expected) -> None:
+    assert build().wkt == expected
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (lambda: geometry.Point((1, 2)), "POINT (1 2)"),
+        (lambda: geometry.Point([1, 2, 3]), "POINT Z (1 2 3)"),
+        (lambda: geometry.Point(geometry.Point(1, 2)), "POINT (1 2)"),
+    ],
+)
+def test_point_from_one_argument(build, expected) -> None:
+    assert build().wkt == expected
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: geometry.Point((1,)),
+        lambda: geometry.Point((1, 2, 3, 4)),
+        lambda: geometry.Point("12"),
+        lambda: geometry.Point((1, 2), 3),
+        lambda: geometry.Point((1, 2), z=3),
+        lambda: factories.shape({"type": "Point", "coordinates": [[1, 2]]}),
+    ],
+)
+def test_point_from_one_argument_rejected(build) -> None:
+    with pytest.raises(TypeError):
+        build().wkt  # noqa: B018
+
+
+P, Q, R = geometry.Point(0, 0), geometry.Point(1, 0), geometry.Point(1, 1)
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (lambda: geometry.LineString([P, Q]), "LINESTRING (0 0, 1 0)"),
+        (lambda: geometry.LineString([P, (0, 0), Q]), "LINESTRING (0 0, 1 0)"),
+        (lambda: geometry.LinearRing([P, Q, R]), "LINEARRING (0 0, 1 0, 1 1, 0 0)"),
+        (lambda: geometry.Polygon([P, Q, R]), "POLYGON ((0 0, 1 0, 1 1, 0 0))"),
+        (lambda: geometry.MultiLineString([[P, Q]]), "MULTILINESTRING ((0 0, 1 0))"),
+        (lambda: geometry.MultiPoint([P, Q]), "MULTIPOINT ((0 0), (1 0))"),
+        (
+            lambda: geometry.MultiPoint([P, (0, 0)], unique=True),
+            "MULTIPOINT ((0 0))",
+        ),
+    ],
+)
+def test_points_as_coordinates(build, expected) -> None:
+    assert build().wkt == expected
+
+
+def test_empty_point_is_left_out_of_a_line() -> None:
+    line = geometry.LineString([geometry.Point(NAN, NAN), P])
+
+    assert line.wkt == "LINESTRING (0 0)"
+
+
+SHELL = geometry.Polygon(RING)
+HOLED = geometry.Polygon(
+    [(0, 0), (9, 0), (9, 9)],
+    [[(2, 1), (3, 1), (3, 2)]],
+)
+
+
+@pytest.mark.parametrize(
+    ("build", "expected"),
+    [
+        (
+            lambda: geometry.MultiPolygon([SHELL, HOLED]),
+            (
+                "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)),"
+                "((0 0, 9 0, 9 9, 0 0),(2 1, 3 1, 3 2, 2 1)))"
+            ),
+        ),
+        (
+            lambda: geometry.MultiPolygon([SHELL, ([*RING, RING[0]],)], unique=True),
+            "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))",
+        ),
+        (lambda: geometry.MultiPolygon([geometry.Polygon([])]), "MULTIPOLYGON EMPTY"),
+    ],
+)
+def test_multipolygon_from_polygons(build, expected) -> None:
+    assert build().wkt == expected
