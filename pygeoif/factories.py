@@ -16,6 +16,7 @@
 #   Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """Geometry Factories."""
 
+import math
 import re
 from re import Pattern
 from typing import Any
@@ -373,6 +374,8 @@ def _empty_geometry(
 ) -> Geometry | GeometryCollection | None:
     if isinstance(context, GeometryCollection) and context.is_empty:
         return GeometryCollection(())
+    if isinstance(context, Point) and context.is_empty:
+        return type(context)(math.nan, math.nan)
     if (
         isinstance(
             context,

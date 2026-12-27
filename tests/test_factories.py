@@ -142,6 +142,7 @@ def test_force2d_collection() -> None:
 
 def test_force_dimensionality_empty_geometries() -> None:
     empty_geometries = [
+        geometry.Point(None, None),
         geometry.LineString(()),
         geometry.LinearRing(()),
         geometry.Polygon(()),
