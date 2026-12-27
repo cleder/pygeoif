@@ -3,15 +3,24 @@ title: "Features And Collections"
 description: "Learn how pygeoif wraps geometries in GeoJSON-style Feature and FeatureCollection containers."
 ---
 
-The geometry classes model spatial shapes. `Feature` and `FeatureCollection`, defined in `pygeoif/feature.py`, model the next layer up: a geometry plus application data. This concept exists because spatial applications almost never ship raw polygons or points alone. They attach identifiers, names, categories, or arbitrary metadata to those shapes and often group them into collections for transport and storage.
+The geometry classes model spatial shapes.
+`Feature` and `FeatureCollection`, defined in `pygeoif/feature.py`, model the next layer up: a geometry plus application data.
+This concept exists because spatial applications almost never ship raw polygons or points alone.
+They attach identifiers, names, categories, or arbitrary metadata to those shapes and often group them into collections for transport and storage.
 
-In `pygeoif`, `Feature` is a thin wrapper around a geometry plus a `properties` dictionary and optional `feature_id`. `FeatureCollection` groups many `Feature` objects and computes an aggregate bounding box from the geometries it contains. These objects relate to the `__geo_interface__` concept directly because both serialize into GeoJSON-like `Feature` and `FeatureCollection` mappings.
+In `pygeoif`, `Feature` is a thin wrapper around a geometry plus a `properties` dictionary and optional `feature_id`.
+`FeatureCollection` groups many `Feature` objects and computes an aggregate bounding box from the geometries it contains.
+These objects relate to the `__geo_interface__` concept directly because both serialize into GeoJSON-like `Feature` and `FeatureCollection` mappings.
 
 ## How It Works Internally
 
-`Feature.__geo_interface__` assembles a mapping with `type: "Feature"`, the geometry’s `bbox`, the geometry’s own `__geo_interface__`, and the properties dictionary. If `feature_id` is present it adds an `id` field. Equality delegates to `feature_geo_interface_equals()`, which compares the `id`, `type`, properties, nested geometry type, and nested coordinates using `compare_coordinates()` from `pygeoif/functions.py`.
+`Feature.__geo_interface__` assembles a mapping with `type: "Feature"`, the geometry’s `bbox`, the geometry’s own `__geo_interface__`, and the properties dictionary.
+If `feature_id` is present it adds an `id` field.
+Equality delegates to `feature_geo_interface_equals()`, which compares the `id`, `type`, properties, nested geometry type, and nested coordinates using `compare_coordinates()` from `pygeoif/functions.py`.
 
-`FeatureCollection` stores features as an immutable tuple, exposes iteration, and computes `.bounds` by zipping the bounds of every member geometry. Its equality path first checks that the other object looks like a compatible collection and has the same number of features, then compares the protocol mapping of each feature in order. That order sensitivity matches how features are stored and serialized.
+`FeatureCollection` stores features as an immutable tuple, exposes iteration, and computes `.bounds` by zipping the bounds of every member geometry.
+Its equality path first checks that the other object looks like a compatible collection and has the same number of features, then compares the protocol mapping of each feature in order.
+That order sensitivity matches how features are stored and serialized.
 
 ## Basic Usage
 
@@ -53,7 +62,9 @@ print(len(features))
 print(features.__geo_interface__["bbox"])
 ```
 
-<Callout type="warn">`Feature.properties` returns the stored dictionary directly, so the feature wrapper itself is not an immutable value object in the same sense as the geometry classes. If you mutate the properties mapping after construction, later `__geo_interface__` output reflects those changes. Also note that `FeatureCollection.bounds` assumes each feature geometry has bounds, so empty geometries are a poor fit for collection-wide extent calculations.</Callout>
+<Callout type="warn">`Feature.properties` returns the stored dictionary directly, so the feature wrapper itself is not an immutable value object in the same sense as the geometry classes.
+If you mutate the properties mapping after construction, later `__geo_interface__` output reflects those changes.
+Also note that `FeatureCollection.bounds` assumes each feature geometry has bounds, so empty geometries are a poor fit for collection-wide extent calculations.</Callout>
 
 <Accordions>
 <Accordion title="Why Feature wraps only one geometry">

@@ -3,7 +3,8 @@ title: "Hypothesis Strategies"
 description: "Reference for the optional property-based testing helpers in pygeoif.hypothesis.strategies."
 ---
 
-`pygeoif.hypothesis.strategies` exposes Hypothesis composite strategies for generating coordinates and geometry instances. This module is optional at install time because the base package only depends on `typing_extensions`.
+`pygeoif.hypothesis.strategies` exposes Hypothesis composite strategies for generating coordinates and geometry instances.
+This module is optional at install time because the base package only depends on `typing_extensions`.
 
 Import path: `from pygeoif.hypothesis.strategies import Srs, geometry_collections, line_coords, line_strings, linear_rings, multi_line_strings, multi_points, multi_polygons, point_coords, points, polygons`
 
@@ -27,9 +28,8 @@ Srs.latitudes() -> st.SearchStrategy[float]
 Srs.elevations() -> st.SearchStrategy[float]
 ```
 
-`Srs` constrains generated coordinates in `(x, y, z)` order. The first bounds in
-`min_xyz` and `max_xyz` apply to longitude (x), the second to latitude (y), and
-the third to elevation (z) for 3D points.
+`Srs` constrains generated coordinates in `(x, y, z)` order.
+The first bounds in `min_xyz` and `max_xyz` apply to longitude (x), the second to latitude (y), and the third to elevation (z) for 3D points.
 
 ### Composite Strategies
 

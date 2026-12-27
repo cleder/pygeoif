@@ -3,7 +3,8 @@ title: "GeoJSON Interoperability"
 description: "Use pygeoif as a bridge between GeoJSON-like mappings, custom __geo_interface__ objects, and immutable Python geometry values."
 ---
 
-This guide covers a common integration problem: your application receives geometry from an API or third-party object, needs to normalize it into a predictable Python value object, and then has to send it back out in a GeoJSON-like shape. `pygeoif` solves that with `shape()` and `mapping()`.
+This guide covers a common integration problem: your application receives geometry from an API or third-party object, needs to normalize it into a predictable Python value object, and then has to send it back out in a GeoJSON-like shape.
+`pygeoif` solves that with `shape()` and `mapping()`.
 
 <Steps>
 <Step>
@@ -84,4 +85,5 @@ print(feature.__geo_interface__)
 print(mapping(geometry))
 ```
 
-This pattern is especially useful when you consume foreign objects. Any class that implements `__geo_interface__` can be normalized the same way, which keeps the rest of your application independent from the upstream library that originally created the geometry.
+This pattern is especially useful when you consume foreign objects.
+Any class that implements `__geo_interface__` can be normalized the same way, which keeps the rest of your application independent from the upstream library that originally created the geometry.

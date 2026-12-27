@@ -3,9 +3,13 @@ title: "Factories And Conversion"
 description: "See how pygeoif turns mappings and WKT into geometry objects, normalizes dimensionality, and fixes polygon orientation."
 ---
 
-The conversion layer in `pygeoif/factories.py` is where external representations become immutable geometry instances. This concept matters because most real applications do not start with `Point(...)` or `Polygon(...)` literals. They start with GeoJSON-like dictionaries from APIs, WKT from databases, or geometry objects from another library. `pygeoif` keeps that boundary explicit through a handful of focused helper functions rather than through hidden magic in every class.
+The conversion layer in `pygeoif/factories.py` is where external representations become immutable geometry instances.
+This concept matters because most real applications do not start with `Point(...)` or `Polygon(...)` literals.
+They start with GeoJSON-like dictionaries from APIs, WKT from databases, or geometry objects from another library.
+`pygeoif` keeps that boundary explicit through a handful of focused helper functions rather than through hidden magic in every class.
 
-The key public helpers are `shape()`, `mapping()`, `from_wkt()`, `force_2d()`, `force_3d()`, `orient()`, and `box()`. These functions relate directly to the geometry model and `__geo_interface__`: `shape()` consumes compatible protocol objects, `mapping()` exposes them, `from_wkt()` and `.wkt` bridge text representations, and the dimensionality/orientation helpers rebuild new normalized shapes.
+The key public helpers are `shape()`, `mapping()`, `from_wkt()`, `force_2d()`, `force_3d()`, `orient()`, and `box()`.
+These functions relate directly to the geometry model and `__geo_interface__`: `shape()` consumes compatible protocol objects, `mapping()` exposes them, `from_wkt()` and `.wkt` bridge text representations, and the dimensionality/orientation helpers rebuild new normalized shapes.
 
 ```mermaid
 flowchart TD
@@ -22,11 +26,22 @@ flowchart TD
 
 ## How It Works Internally
 
-`shape()` first normalizes the input into a mapping. If the input is already a `dict`, it uses it directly; otherwise it calls `mapping()` to read `.__geo_interface__`. It then dispatches by `type` using a small `type_map` of geometry classes. For non-collection types it calls the class-level `_from_dict()` method implemented in `pygeoif/geometry.py`. For geometry collections it recursively calls `shape()` on each member and then constructs a new `GeometryCollection`.
+`shape()` first normalizes the input into a mapping.
+If the input is already a `dict`, it uses it directly; otherwise it calls `mapping()` to read `.__geo_interface__`.
+It then dispatches by `type` using a small `type_map` of geometry classes.
+For non-collection types it calls the class-level `_from_dict()` method implemented in `pygeoif/geometry.py`.
+For geometry collections it recursively calls `shape()` on each member and then constructs a new `GeometryCollection`.
 
-`from_wkt()` is deliberately compact. It uppercases and trims the input, validates it with a regular expression, extracts the geometry type, then routes to a parser dedicated to each supported WKT form. Nested structures such as `GEOMETRYCOLLECTION` use `split_wkt_components()` to split only on commas at the outermost parenthesis level. That avoids the classic bug where you accidentally split inside a polygon ring.
+`from_wkt()` is deliberately compact.
+It uppercases and trims the input, validates it with a regular expression, extracts the geometry type, then routes to a parser dedicated to each supported WKT form.
+Nested structures such as `GEOMETRYCOLLECTION` use `split_wkt_components()` to split only on commas at the outermost parenthesis level.
+That avoids the classic bug where you accidentally split inside a polygon ring.
 
-`force_2d()` and `force_3d()` do not special-case every class. Instead, they read the object’s protocol mapping, rewrite its coordinates, and call `shape()` again. `force_2d()` uses `move_geo_interface()` in `pygeoif/functions.py`; `force_3d()` has its own recursive helper in `pygeoif/factories.py`, which preserves existing Z values. Both helpers are recursive, so one rule covers points, polygons, and nested geometry collections. Empty geometries are returned as empty geometries without this round trip.
+`force_2d()` and `force_3d()` do not special-case every class.
+Instead, they read the object’s protocol mapping, rewrite its coordinates, and call `shape()` again.
+`force_2d()` uses `move_geo_interface()` in `pygeoif/functions.py`; `force_3d()` has its own recursive helper in `pygeoif/factories.py`, which preserves existing Z values.
+Both helpers are recursive, so one rule covers points, polygons, and nested geometry collections.
+Empty geometries are returned as empty geometries without this round trip.
 
 ## Basic Usage
 
@@ -59,7 +74,9 @@ print(normalized.exterior.is_ccw)
 print([ring.is_ccw for ring in normalized.interiors])
 ```
 
-<Callout type="warn">`from_wkt()` supports the geometry types hard-coded in `type_map` and raises `WKTParserError` for unsupported or malformed input. It also normalizes the input to uppercase before parsing, so it is a parser for WKT geometry values, not for preserving original text formatting. `force_2d()` and `force_3d()` always rebuild a new object, so keep the returned geometry instead of expecting in-place mutation.</Callout>
+<Callout type="warn">`from_wkt()` supports the geometry types hard-coded in `type_map` and raises `WKTParserError` for unsupported or malformed input.
+It also normalizes the input to uppercase before parsing, so it is a parser for WKT geometry values, not for preserving original text formatting.
+`force_2d()` and `force_3d()` always rebuild a new object, so keep the returned geometry instead of expecting in-place mutation.</Callout>
 
 <Accordions>
 <Accordion title="Why dimensional coercion is implemented through protocol movement">

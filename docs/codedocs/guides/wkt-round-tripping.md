@@ -3,7 +3,8 @@ title: "WKT Round Tripping"
 description: "Parse WKT into geometry objects, normalize it, and serialize it back out safely."
 ---
 
-WKT often shows up at system boundaries: databases, SQL dumps, queue payloads, or CLI tools. This guide shows how to parse WKT with `from_wkt()`, inspect and normalize the result, and emit WKT again through `.wkt`.
+WKT often shows up at system boundaries: databases, SQL dumps, queue payloads, or CLI tools.
+This guide shows how to parse WKT with `from_wkt()`, inspect and normalize the result, and emit WKT again through `.wkt`.
 
 <Steps>
 <Step>
@@ -78,6 +79,9 @@ print(parcel.wkt)
 print(record.__geo_interface__)
 ```
 
-The important detail is that the round trip happens through a structured geometry model, not by regex-editing WKT strings in place. That means you can validate shape type, inspect bounds, adjust orientation, and only then serialize back to text.
+The important detail is that the round trip happens through a structured geometry model, not by regex-editing WKT strings in place.
+That means you can validate shape type, inspect bounds, adjust orientation, and only then serialize back to text.
 
-This approach also keeps the rest of your code format-agnostic. Once the WKT is parsed, your application deals with geometry objects and shared helpers instead of raw strings. That makes it much easier to add GeoJSON export, dimensional normalization, or feature wrapping later without rewriting the ingestion path.
+This approach also keeps the rest of your code format-agnostic.
+Once the WKT is parsed, your application deals with geometry objects and shared helpers instead of raw strings.
+That makes it much easier to add GeoJSON export, dimensional normalization, or feature wrapping later without rewriting the ingestion path.

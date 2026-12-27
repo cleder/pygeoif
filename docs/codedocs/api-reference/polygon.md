@@ -3,7 +3,8 @@ title: "Polygon"
 description: "Reference for pygeoif.Polygon, including shells, holes, and polygon-specific constructors."
 ---
 
-`Polygon` models an exterior ring plus zero or more interior rings. It is defined in `pygeoif/geometry.py` and exported as `pygeoif.Polygon`.
+`Polygon` models an exterior ring plus zero or more interior rings.
+It is defined in `pygeoif/geometry.py` and exported as `pygeoif.Polygon`.
 
 ## Signature
 
