@@ -255,9 +255,9 @@ def test_hull_when_products_round_to_the_same_subnormal() -> None:
 
 def test_hull_with_an_infinite_coordinate() -> None:
     """Keep the original behaviour for non-finite inputs."""
-    a, b, c = (0.0, 0.0), (1.0, 1.0), (2.0, math.inf)
-
-    assert convex_hull([a, b, c]) == (a, b, c, a)
+    for infinity in (math.inf, Decimal("Infinity")):
+        a, b, c = (0, 0), (1, 1), (2, infinity)
+        assert convex_hull([a, b, c]) == (a, b, c, a)
 
 
 def test_point() -> None:

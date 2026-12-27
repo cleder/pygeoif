@@ -19,6 +19,7 @@
 
 import math
 from collections.abc import Iterable
+from decimal import Decimal
 from itertools import groupby
 from itertools import zip_longest
 from operator import index
@@ -165,6 +166,13 @@ def _exact_as_float(*points: Point2D) -> bool:
     return True
 
 
+def _finite_coordinate(value: float | Decimal) -> bool:
+    """Avoid converting a finite Decimal or large integer to float."""
+    if isinstance(value, Decimal):
+        return value.is_finite()
+    return isinstance(value, int) or math.isfinite(value)
+
+
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     """
     Calculate orientation of three points (p, q, r).
@@ -186,7 +194,7 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
             return turn
         if not _needs_exact_orientation(left, right, turn) and _exact_as_float(p, q, r):
             return turn
-        if any(not isinstance(v, int) and not math.isfinite(v) for v in (*p, *q, *r)):
+        if not all(_finite_coordinate(v) for v in (*p, *q, *r)):
             return turn
     except OverflowError:
         # A mixed operation or a conversion can exceed the float range.

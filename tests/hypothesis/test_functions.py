@@ -280,6 +280,19 @@ def test_hull_preserves_a_rational_vertex_above_a_binary_fraction(k: int) -> Non
     assert pygeoif.functions.convex_hull([a, b, c]) == (a, b, c, a)
 
 
+@given(exponent=st.integers(309, 450))
+@example(exponent=370)
+def test_hull_with_finite_decimals_beyond_float_range(exponent: int) -> None:
+    """Scaling a narrow triangle must preserve its third vertex."""
+    n = 10**16
+    scale = Decimal(f"1e{exponent}")
+    a = (0, 0)
+    b = (n * scale, (n + 1) * scale)
+    c = ((2 * n + 1) * scale, (2 * n + 3) * scale)
+
+    assert pygeoif.functions.convex_hull([a, b, c]) == (a, c, b, a)
+
+
 @given(height=st.floats(allow_nan=False, allow_infinity=False))
 def test_hull_with_an_infinite_coordinate(height: float) -> None:
     a, b, c = (0.0, 0.0), (1.0, height), (2.0, math.inf)
