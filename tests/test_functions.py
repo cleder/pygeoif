@@ -208,6 +208,15 @@ def test_hull_with_large_integer_coordinates_and_float_heights(step: int) -> Non
     assert convex_hull([a, b, c]) == (a, c, b, a)
 
 
+@pytest.mark.parametrize("n", [2**57, -(2**57)])
+def test_hull_when_mixed_subtraction_loses_a_difference(n: int) -> None:
+    """Converting n - 2 to float before subtraction hides a turn."""
+    interior = (n, float(n))
+    a, b, c = (n - 15, n + 9), (n + 1, n - 2), (n + 13, n - 4)
+
+    assert convex_hull([interior, a, b, c]) == (a, b, c, a)
+
+
 def test_hull_when_rounded_products_are_equal() -> None:
     """The products n**2 and (n-1)*(n+1) differ by one."""
     n = 2.0**27

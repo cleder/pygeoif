@@ -135,6 +135,12 @@ def _exact_orientation(p: Point2D, q: Point2D, r: Point2D) -> int:
     return (exact > 0) - (exact < 0)
 
 
+def _fits_float(point: Point2D) -> bool:
+    """Check that mixed subtraction will not round an integer operand."""
+    x, y = point
+    return float(x) == x and float(y) == y
+
+
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     """
     Calculate orientation of three points (p, q, r).
@@ -150,11 +156,16 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
         left = (q[1] - p[1]) * (r[0] - q[0])
         right = (q[0] - p[0]) * (r[1] - q[1])
         turn = left - right
+        if not isinstance(turn, float) or (
+            not _needs_exact_orientation(left, right, turn)
+            and _fits_float(p)
+            and _fits_float(q)
+            and _fits_float(r)
+        ):
+            return turn
     except OverflowError:
         # A mixed int/float operation can exceed the float range.
         return _exact_orientation(p, q, r)
-    if not isinstance(turn, float) or not _needs_exact_orientation(left, right, turn):
-        return turn
     if any(isinstance(v, float) and not math.isfinite(v) for v in (*p, *q, *r)):
         return turn
     return _exact_orientation(p, q, r)
