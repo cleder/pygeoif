@@ -46,6 +46,7 @@ def test_feature_eq_non_dict_mapping(a_feature: feature.Feature) -> None:
 @example(False)
 @example(None)
 def test_invalid_external_geometry_or_member(value: object) -> None:
+    """Reject non-mapping geometries and non-feature collection members."""
     member = feature.Feature(geometry.Point(1, 2))
     invalid = {"type": "Feature", "geometry": value}
     assert member != SimpleNamespace(__geo_interface__=invalid)
@@ -58,6 +59,7 @@ def test_invalid_external_geometry_or_member(value: object) -> None:
 @given(lists(points(), max_size=5))
 @example([])
 def test_omit_empty_bounds_in_geo_interface(members: list[geometry.Point]) -> None:
+    """Only non-empty geometries contribute to a bounding box."""
     empty = feature.Feature(geometry.GeometryCollection([]))
     collection = feature.FeatureCollection([empty, *map(feature.Feature, members)])
     interface = collection.__geo_interface__
@@ -69,6 +71,7 @@ def test_omit_empty_bounds_in_geo_interface(members: list[geometry.Point]) -> No
 
 @given(geometry_collections(srs=epsg4326))
 def test_geometry_collection_as_feature(gc: geometry.GeometryCollection) -> None:
+    """Compare a collection with an independent copy and a read-only mapping."""
     first = feature.Feature(gc)
     second = feature.Feature(geometry.GeometryCollection(gc.geoms))
     assert first == second
@@ -80,6 +83,7 @@ def test_geometry_collection_as_feature(gc: geometry.GeometryCollection) -> None
 
 @given(points(srs=epsg4326), integers(min_value=1, max_value=10))
 def test_shared_nested_collection(point: geometry.Point, depth: int) -> None:
+    """Repeated references to a subcollection preserve equality and bounds."""
     nested = geometry.GeometryCollection([point])
     for _ in range(depth):
         nested = geometry.GeometryCollection([nested])
@@ -102,6 +106,7 @@ def test_shared_nested_collection(point: geometry.Point, depth: int) -> None:
 @given(lists(points(), max_size=10))
 @example([])
 def test_feature_bounds_ignore_empty_members(members: list[geometry.Point]) -> None:
+    """An empty line does not change the extent of the surrounding features."""
     empty = feature.Feature(geometry.LineString([]))
     collection = feature.FeatureCollection([empty, *map(feature.Feature, members)])
     assert collection.bounds == geometry.GeometryCollection(members).bounds

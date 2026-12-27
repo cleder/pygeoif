@@ -179,33 +179,44 @@ def compare_coordinates(
         return False
 
 
-def compare_geo_interface(
-    first: GeoInterface | GeoCollectionInterface,
-    second: GeoInterface | GeoCollectionInterface,
+_Interface = GeoInterface | GeoCollectionInterface
+
+
+def _match_geometry_pair(
+    left: _Interface,
+    right: _Interface,
+    pending: list[tuple[_Interface, _Interface]],
+    seen: set[tuple[int, int]],
 ) -> bool:
+    """Compare leaves directly and queue corresponding collection members."""
+    if left["type"] != right["type"]:
+        return False
+    if left["type"] != "GeometryCollection":
+        return compare_coordinates(
+            coords=left["coordinates"],
+            other=cast("GeoInterface", right)["coordinates"],
+        )
+    # External mappings may share or refer back to a collection.
+    pair = (id(left), id(right))
+    if pair in seen:
+        return True
+    seen.add(pair)
+    members = left["geometries"]
+    others = cast("GeoCollectionInterface", right)["geometries"]
+    if len(members) != len(others):
+        return False
+    pending.extend(zip(members, others, strict=True))
+    return True
+
+
+def compare_geo_interface(first: _Interface, second: _Interface) -> bool:
     """Compare corresponding geometries without recursing into collections."""
     pending = [(first, second)]
     seen: set[tuple[int, int]] = set()
     try:
         while pending:
             left, right = pending.pop()
-            if left["type"] != right["type"]:
-                return False
-            if left["type"] == "GeometryCollection":
-                # External mappings may share or refer back to a collection.
-                pair = (id(left), id(right))
-                if pair in seen:
-                    continue
-                seen.add(pair)
-                members = left["geometries"]
-                others = cast("GeoCollectionInterface", right)["geometries"]
-                if len(members) != len(others):
-                    return False
-                pending.extend(zip(members, others, strict=True))
-            elif not compare_coordinates(
-                coords=left["coordinates"],
-                other=cast("GeoInterface", right)["coordinates"],
-            ):
+            if not _match_geometry_pair(left, right, pending, seen):
                 return False
     except (KeyError, TypeError):
         return False

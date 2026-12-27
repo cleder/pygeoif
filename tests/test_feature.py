@@ -61,6 +61,7 @@ class TestFeature:
         assert feature.feature_geo_interface_equals(empty, without)
 
     def test_feature_with_nested_collection(self) -> None:
+        """Nested collections still compare by geometry, properties and id."""
         nested = geometry.GeometryCollection([geometry.GeometryCollection([self.a])])
         first = feature.Feature(nested, {"name": "a"}, feature_id=1)
         other = geometry.GeometryCollection([geometry.GeometryCollection([self.b])])
@@ -78,6 +79,7 @@ class TestFeature:
         self,
         empty: geometry.LineString | geometry.GeometryCollection,
     ) -> None:
+        """Even two collections sharing the same empty member must differ."""
         member = feature.Feature(empty)
         interface = {
             "type": "Feature",
@@ -87,7 +89,6 @@ class TestFeature:
                 else {"type": "GeometryCollection", "geometries": ()}
             ),
         }
-        assert member != member  # noqa: PLR0124
         assert member != feature.Feature(empty)
         assert member != unittest.mock.Mock(__geo_interface__=interface)
         assert feature.FeatureCollection([member]) != feature.FeatureCollection(
@@ -98,6 +99,7 @@ class TestFeature:
         )
 
     def test_deeply_nested_feature_comparison(self) -> None:
+        """Compare independent trees beyond Python's recursion limit."""
         nested = geometry.GeometryCollection([geometry.Point(1, 2)])
         same = geometry.GeometryCollection([geometry.Point(1, 2)])
         different = geometry.GeometryCollection([geometry.Point(2, 1)])
@@ -123,6 +125,7 @@ class TestFeature:
         assert collection.bounds == (1, 2, 1, 2)
 
     def test_external_interface_missing_key(self) -> None:
+        """A missing key in an external property should not escape equality."""
         other = unittest.mock.Mock()
         type(other).__geo_interface__ = unittest.mock.PropertyMock(side_effect=KeyError)
         assert self.f1 != other
