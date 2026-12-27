@@ -4,6 +4,7 @@ import json
 import sys
 import unittest
 import unittest.mock
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from typing import cast
 
@@ -33,6 +34,20 @@ class TestFeature:
     def test_feature_eq(self) -> None:
         assert self.f1 == feature.Feature(self.a)
         assert self.f3 == feature.Feature(self.a, {}, feature_id="1")
+
+    def test_geometry_without_is_empty(self) -> None:
+        """A third-party geometry can provide just its interface and bounds."""
+        point = geometry.Point(1, 2)
+        proxy = SimpleNamespace(
+            __geo_interface__=point.__geo_interface__,
+            bounds=point.bounds,
+        )
+        member = feature.Feature(cast("geometry.Point", proxy))
+        other = SimpleNamespace(
+            __geo_interface__=feature.Feature(point).__geo_interface__,
+        )
+
+        assert member == other
 
     def test_feature_eq_with_properties(self) -> None:
         """
@@ -261,6 +276,19 @@ class TestFeature:
 
     def test_featurecollection_eq(self) -> None:
         assert self.fc == feature.FeatureCollection([self.f1, self.f2])
+
+    def test_external_features_can_be_a_sized_iterable(self) -> None:
+        """A dictionary values view supports iteration and length but not indexing."""
+        members = {1: self.f1.__geo_interface__, 2: self.f2.__geo_interface__}
+        other = SimpleNamespace(
+            __geo_interface__={
+                "type": "FeatureCollection",
+                "features": members.values(),
+            },
+        )
+
+        assert self.fc == other
+        assert feature.FeatureCollection([self.f2, self.f1]) != other
 
     def test_featurecollection_neq_no_geo_interface(self) -> None:
         assert self.fc != object()

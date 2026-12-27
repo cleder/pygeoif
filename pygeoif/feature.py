@@ -19,9 +19,11 @@
 """Features."""
 
 from collections.abc import Generator
+from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
+from collections.abc import Sized
 from typing import Any
 from typing import cast
 
@@ -155,7 +157,9 @@ def _matches_external_feature(member: Feature, interface: object) -> bool:
     """Check an external feature, including members of a feature collection."""
     if not isinstance(interface, Mapping):
         return False
-    return not member.geometry.is_empty and feature_geo_interface_equals(
+    if getattr(member.geometry, "is_empty", False):
+        return False
+    return feature_geo_interface_equals(
         my_interface=member.__geo_interface__,
         other_interface=cast("GeoFeatureInterface", interface),
     )
@@ -213,14 +217,13 @@ class FeatureCollection:
         ):
             return False
         features = interface.get("features")
-        return (
-            isinstance(features, Sequence)
-            and not isinstance(features, (str, bytes))
-            and len(self) == len(features)
-            and all(
-                _matches_external_feature(mine, theirs)
-                for mine, theirs in zip(self, features, strict=True)
-            )
+        if not isinstance(features, Sized) or not isinstance(features, Iterable):
+            return False
+        if isinstance(features, (str, bytes, Mapping)) or len(self) != len(features):
+            return False
+        return all(
+            _matches_external_feature(mine, theirs)
+            for mine, theirs in zip(self, features, strict=True)
         )
 
     def __len__(self) -> int:

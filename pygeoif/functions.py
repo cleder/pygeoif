@@ -180,13 +180,14 @@ def compare_coordinates(
 
 
 _Interface = GeoInterface | GeoCollectionInterface
+_SeenPairs = dict[tuple[int, int], tuple[_Interface, _Interface]]
 
 
 def _match_geometry_pair(
     left: _Interface,
     right: _Interface,
     pending: list[tuple[_Interface, _Interface]],
-    seen: set[tuple[int, int]],
+    seen: _SeenPairs,
 ) -> bool:
     """Compare leaves directly and queue corresponding collection members."""
     if left["type"] != right["type"]:
@@ -200,7 +201,8 @@ def _match_geometry_pair(
     pair = (id(left), id(right))
     if pair in seen:
         return True
-    seen.add(pair)
+    # Keep lazily created mappings alive so their IDs cannot be reused.
+    seen[pair] = (left, right)
     members = left["geometries"]
     others = cast("GeoCollectionInterface", right)["geometries"]
     if len(members) != len(others):
@@ -212,7 +214,7 @@ def _match_geometry_pair(
 def compare_geo_interface(first: _Interface, second: _Interface) -> bool:
     """Compare corresponding geometries without recursing into collections."""
     pending = [(first, second)]
-    seen: set[tuple[int, int]] = set()
+    seen: _SeenPairs = {}
     try:
         while pending:
             left, right = pending.pop()
