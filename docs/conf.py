@@ -41,6 +41,9 @@ exclude_patterns = [
     "codedocs",
 ]
 
+# copy only the code of an example, without the prompts and the output
+copybutton_exclude = ".linenos, .gp, .go"
+
 
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
