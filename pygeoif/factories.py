@@ -17,8 +17,8 @@
 """Geometry Factories."""
 
 import re
-from collections.abc import Iterable
 from re import Pattern
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import TypeAlias
 from typing import cast
@@ -45,6 +45,9 @@ from pygeoif.types import LineType
 from pygeoif.types import MultiCoordinatesType
 from pygeoif.types import PointType
 from pygeoif.types import PolygonType
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 # A group is the content of a pair of parentheses, split at its commas.
 # Each of these items holds words and nested groups.
@@ -396,14 +399,13 @@ def _force_3d_coordinates(
         return coordinates
     if isinstance(coordinates[0], (int, float)):
         point = cast("PointType", coordinates)
-        if len(point) >= 3:
-            return point
-        return cast("PointType", (*point, z))
+        x, y, *rest = point
+        return cast("PointType", (x, y, rest[0] if rest else z))
     return cast(
         "CoordinatesType | MultiCoordinatesType",
         tuple(
             _force_3d_coordinates(
-                cast("CoordinatesType | MultiCoordinatesType", c),
+                c,
                 z,
             )
             for c in cast(
