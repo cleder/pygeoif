@@ -373,17 +373,20 @@ def _empty_geometry(
 ) -> Geometry | GeometryCollection | None:
     if isinstance(context, GeometryCollection) and context.is_empty:
         return GeometryCollection(())
-    if isinstance(
-        context,
-        (
-            LineString,
-            LinearRing,
-            Polygon,
-            MultiPoint,
-            MultiLineString,
-            MultiPolygon,
-        ),
-    ) and context.is_empty:
+    if (
+        isinstance(
+            context,
+            (
+                LineString,
+                LinearRing,
+                Polygon,
+                MultiPoint,
+                MultiLineString,
+                MultiPolygon,
+            ),
+        )
+        and context.is_empty
+    ):
         return type(context)(())
     return None
 
