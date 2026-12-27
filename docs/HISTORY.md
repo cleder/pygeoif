@@ -2,6 +2,14 @@
 
 ## 1.7.0 (unreleased)
 
+- compare nested geometry collections in features and feature collections without a recursion limit (#441).
+- fix `convex_hull` dropping vertices for coordinates of narrow float types such as `numpy.float32` (#464).
+- fix comparing features with a `GeometryCollection` raising `KeyError`, and `GeometryCollection` subclasses never being equal (#461).
+- fix `__geo_interface__` raising `AttributeError` for features with empty geometries.
+  Their `geometry` is now `None` and they have no `bbox` (#462).
+- `FeatureCollection.bounds` skips empty geometries instead of raising or returning `NaN` (#463).
+- fix `MultiPolygon(..., unique=True)` raising `TypeError` for holes given as `None` (#459).
+- fix `MultiPolygon(..., unique=True)` returning an empty geometry for Polygon objects whose coords are iterators (#460).
 - fix `force_3d` adding its z argument to existing z values instead of preserving them.
 - fix `force_2d` and `force_3d` raising `AttributeError` for empty geometries.
 - fix `compare_coordinates` raising `OverflowError` or `ValueError` instead of returning `False` for values which cannot be converted to `float`, such as those in the `__geo_interface__` of another object compared with `==`.
@@ -23,11 +31,6 @@
 - fix a list and a tuple with the same values not being recognised as duplicates.
 - `MultiPolygon(..., unique=True)` compares rings as they are built, so an unclosed and a closed ring with the same points are duplicates.
 - remove `split_wkt_components` from `pygeoif.factories`.
-- fix equality of features and feature collections containing a `GeometryCollection` (#441).
-- skip empty geometries in `FeatureCollection.bounds` and return `()` if all members are empty.
-  Omit empty bounding boxes from feature and feature collection interfaces (#441).
-  Only `bounds` skips empty members.
-  Exporting a feature containing an empty point or line still raises `AttributeError`.
 - convert the README and documentation to Markdown, as PyPI does not render reStructuredText descriptions at the moment.
 - fix Hypothesis strategies drawing latitude for x and longitude for y.
   Strategies whose `Srs` has different x and y bounds, such as `epsg4326`, now generate different values (#444).

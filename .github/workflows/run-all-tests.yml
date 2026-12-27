@@ -114,11 +114,31 @@ jobs:
           radon mi --min B pygeoif
           lizard -l python -w pygeoif
 
+  doc-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.14']
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          uv pip install -e .
+      - name: Test the examples in the documentation
+        run: >-
+          python -m doctest README.md docs/usage.md
+
   pypy:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        pypy-version: ['pypy-3.11']
+        pypy-version: ['pypy-3.11', 'pypy-3.12']
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -138,7 +158,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        graalpy-version: ['graalpy-25.1.3']
+        graalpy-version: ['graalpy-25.6.5']
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -180,7 +200,7 @@ jobs:
         github.event_name == 'push' &&
         github.repository == 'cleder/pygeoif' &&
         startsWith(github.ref, 'refs/tags')
-    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy]
+    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests]
     name: Test install on TestPyPI
     runs-on: ubuntu-latest
     environment: test-release
@@ -203,7 +223,7 @@ jobs:
       github.event_name == 'push' &&
       github.repository == 'cleder/pygeoif' &&
       github.ref == 'refs/heads/main'
-    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy]
+    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests]
     name: Publish to PyPI
     runs-on: ubuntu-latest
     environment: release

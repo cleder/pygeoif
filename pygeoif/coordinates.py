@@ -174,10 +174,22 @@ def polygon_rings(
 
 def _polygon_key(polygon: PolygonInputType) -> Hashable:
     shell, holes = polygon_rings(polygon)
-    rings = (shell, *cast("Sequence[LineInputType]", holes))
+    rings = (shell, *cast("Sequence[LineInputType]", holes or ()))
     return tuple(map(_ring_key, rings))
+
+
+def _read_geometry(polygon: PolygonInputType) -> PolygonInputType:
+    """Read a Polygon object once, as its coords may be one-shot iterators."""
+    if not _is_geometry(polygon, "Polygon"):
+        return polygon
+    shell, holes = polygon_rings(polygon)
+    rings = cast("Sequence[LineInputType]", holes)
+    return cast(
+        "PolygonInputType",
+        (list(shell), [list(hole) for hole in rings]),
+    )
 
 
 def unique_polygons(polygons: Sequence[PolygonInputType]) -> list[PolygonInputType]:
     """Remove duplicate polygons, keeping the order of first appearance."""
-    return _unique_by(polygons, _polygon_key)
+    return _unique_by([_read_geometry(p) for p in polygons], _polygon_key)
