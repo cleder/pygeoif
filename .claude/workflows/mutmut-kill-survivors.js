@@ -69,6 +69,11 @@ for f in root.joinpath("tests").rglob("*.py"):
 local = {m for m in imported if (root / m).is_dir() or (root / (m + ".py")).is_file()}
 print(json.dumps({"selection": selection, "missing_also_copy": sorted(local - copied)}))`
 
+// One word of a shell command: a project or interpreter path may hold spaces.
+function shq(word) {
+  return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`
+}
+
 // Throws unless `parts` hold exactly the names in `expected`, each once. Used for every
 // split of a list that agents relay (cache hits vs. to-analyse, per-function analyses).
 function assertPartition(step, expected, parts) {
@@ -142,12 +147,15 @@ function inSelection(file, selection) {
 // proves nothing by itself. Both the Discover and Verify agents must report that
 // "mutmut run" executed (exit 0) and that it produced mutants; anything else is a failure,
 // never a green result.
-function assertMutmutRan(step, report) {
+function assertRunCompleted(step, report) {
   if (report.run_exit_code !== 0) {
     throw new Error(
       `${step}: "mutmut run" exited with ${report.run_exit_code}; refusing to report results from a run that did not complete.`,
     )
   }
+}
+
+function assertMutantsProduced(step, report) {
   if (!(report.total > 0)) {
     throw new Error(
       `${step}: mutmut reported ${report.total} mutants, so it did not actually run; an empty survivor list is not a result.`,
@@ -184,16 +192,22 @@ const PREFLIGHT_SCHEMA = {
 
 const COUNTS = { type: 'object', additionalProperties: { type: 'number' } }
 
+const RUN_SCHEMA = {
+  type: 'object',
+  properties: { run_exit_code: { type: 'number' } },
+  required: ['run_exit_code'],
+}
+
 const SNAPSHOT_SCHEMA = {
   type: 'object',
   properties: {
-    run_exit_code: { type: 'number' },
     error: { type: 'string' },
     total: { type: 'number' },
     gaps: { type: 'number' },
     counts: COUNTS,
+    checksum: { type: 'number' },
   },
-  required: ['run_exit_code'],
+  required: [],
 }
 
 const LISTED_NAMES = {
@@ -283,7 +297,7 @@ const RECORD_SCHEMA = {
 // refuses any request that differs from what was signed, whatever the difference.
 function helperCommand(project, pythonBin, command, request) {
   const body = JSON.stringify(request)
-  return `  cd ${project} && ${pythonBin} ${HELPER} ${command} --root . <<'JSON'
+  return `  cd ${shq(project)} && ${shq(pythonBin)} ${HELPER} ${command} --root . <<'JSON'
 #fnv1a32 ${fnv1a32([body])}
 ${body}
 JSON`
@@ -305,35 +319,10 @@ reorder, merge or edit any name, count, checksum or text. If it prints {"error":
 (exit code 1), report only that text as "error". Do not fix anything.`
 }
 
-// Run mutmut, then have the helper read its results into the snapshot "label".
-function mutmutPrompt(steps, label) {
-  const request = { mutmut_version: mutmutVersionText, label, mutmut: mutmutBin }
-  return `${steps}
-
-Then, only after that, have the state helper read the results.
-
-${COPY_RULE}
-
-${helperCommand(project, pythonBin, 'snapshot', request)}
-
-Its stdout is one JSON object: copy its fields into the result exactly as printed. If it
-prints {"error": ...} (exit code 1), report that text as "error". Do not fix anything.`
-}
-
-async function runMutmut(step, label, steps, agentLabel) {
-  const report = await agent(mutmutPrompt(steps, label), {
-    schema: SNAPSHOT_SCHEMA,
-    phase: step,
-    label: agentLabel,
-  })
-  if (report.error) throw new Error(`${step}: the state helper failed: ${report.error}`)
-  assertMutmutRan(step, report)
-  return report
-}
-
 // A refused request writes nothing, so asking again is safe. Retry with the reason: most
 // refusals are a relay that was not copied exactly.
-async function callHelper(step, command, request, schema) {
+// "check" returns why a reply is unusable, or nothing; such a reply is asked for again too.
+async function callHelper(step, command, request, { schema, check = () => '' }) {
   const attempts = 3
   let note = ''
   let error = ''
@@ -342,16 +331,38 @@ async function callHelper(step, command, request, schema) {
       helperPrompt(project, pythonBin, command, request) + note,
       { schema, phase: step, label: `${command}:${attempt}` },
     )
-    if (!result.error) return result
-    error = result.error
+    error = result.error || check(result)
+    if (!error) return result
     log(`${step}: the helper refused attempt ${attempt} of ${attempts}: ${error}`)
     note = `
 
 Your previous attempt was refused with: ${error}
-The request above is correct as printed. A refusal means it was not copied exactly, so copy
-the checksum line and the whole JSON line again, character for character, and run it again.`
+The request above is correct as printed. A refusal means something was not copied exactly, so
+copy the checksum line and the whole JSON line again, character for character, run it again,
+and copy what it prints exactly.`
   }
   throw new Error(`${step}: the state helper refused the request ${attempts} times: ${error}`)
+}
+
+function checkSnapshot(reply) {
+  return fnv1a32([`${reply.total} ${reply.gaps}`]) === reply.checksum
+    ? ''
+    : 'total and gaps do not match the checksum: they were not copied exactly'
+}
+
+// Run mutmut, then have the helper read its results into the snapshot "label". The two are
+// separate agent calls, so a refused snapshot request is retried without running mutmut again.
+async function runMutmut(step, label, steps, agentLabel) {
+  const run = await agent(steps, { schema: RUN_SCHEMA, phase: step, label: agentLabel })
+  assertRunCompleted(step, run)
+  const snapshot = await callHelper(
+    step,
+    'snapshot',
+    { mutmut_version: mutmutVersionText, label, mutmut: mutmutBin },
+    { schema: SNAPSHOT_SCHEMA, check: checkSnapshot },
+  )
+  assertMutantsProduced(step, snapshot)
+  return snapshot
 }
 
 // ─── Phase 0: Preflight ───────────────────────────────────────────────────────
@@ -440,7 +451,7 @@ const discovery = await runMutmut(
 
 Step 1 — Run mutmut. Never skip this: "mutmut results" alone only reads stale data and
   reports no survivors when nothing has run.
-  cd ${project} && ${mutmutBin} run
+  cd ${shq(project)} && ${shq(mutmutBin)} run
   Record the command's exit code as run_exit_code. Do not retry or hide a failure: report
   a non-zero exit code as it is.`,
   'discover',
@@ -468,7 +479,7 @@ const triaged = await callHelper(
   'Triage',
   'triage',
   { mutmut_version: mutmutVersionText },
-  TRIAGE_SCHEMA,
+  { schema: TRIAGE_SCHEMA },
 )
 
 for (const name of ['to_analyze', 'no_tests']) {
@@ -519,7 +530,7 @@ Mutants (all of them need one entry in "analyses", none may be left out):
 ${names.map((n) => `  ${n}  [${noTestsAtStart.has(n) ? 'no tests: no test reaches this function' : 'survived'}]`).join('\n')}
 
 STEP 1 — See each diff:
-  cd ${project} && ${mutmutBin} show "<mutant name>"
+  cd ${shq(project)} && ${shq(mutmutBin)} show "<mutant name>"
 
 STEP 2 — Identify the source file:
   The mutant name encodes the source module. Examples:
@@ -558,9 +569,9 @@ STEP 5 — For every missing_test, with or without a rule, find the test file:
   this function lives outside it, say so in mutation_summary and still name that file:
   the workflow will report it as a configuration problem.
   Search by the source module name (replace <module> with the last segment of the module path):
-    find ${project}/tests -name "test_<module>*.py" 2>/dev/null | head -5
+    find ${shq(project)}/tests -name "test_<module>*.py" 2>/dev/null | head -5
   Or broader if nothing found:
-    find ${project} -name "test_<module>*.py" -not -path "*/.venv/*" -not -path "*/venv/*" | head -5
+    find ${shq(project)} -name "test_<module>*.py" -not -path "*/.venv/*" -not -path "*/venv/*" | head -5
   Pick the best match. If none exists, choose a sensible location inside the selection
   (e.g. tests/unit/test_<module>.py).
   Read the test file to understand the existing structure, fixtures, and naming style.
@@ -693,7 +704,7 @@ Instructions
      the selected tests twice in one process.
    - One behaviour per test, named for the scenario, arrange/act/assert, no branches; use
      parametrize for variations, with one rule docstring for the whole parametrized test.
-4. Run: cd ${project} && ${pytestBin} ${testFile} -x -q
+4. Run: cd ${shq(project)} && ${shq(pytestBin)} ${shq(testFile)} -x -q
    The tests MUST PASS against the original (unmutated) code.
    If a test fails to collect (syntax/import error), fix it.
    If a test fails at runtime, the test logic is wrong — revise it once, then skip it
@@ -754,9 +765,9 @@ if (targeted.length > 0) {
       `Re-run only the mutants of the functions that just got new tests, in ${project}.
 
 Steps:
-  1. cd ${project} && rm -f mutants/mutmut-stats.json
+  1. cd ${shq(project)} && rm -f mutants/mutmut-stats.json
      (without this, mutmut does not map the new tests to their functions)
-  2. cd ${project} && ${mutmutBin} run ${targetedGlobs.map((g) => `"${g}"`).join(' ')}
+  2. cd ${shq(project)} && ${shq(mutmutBin)} run ${targetedGlobs.map((g) => `"${g}"`).join(' ')}
      Record the command's exit code as run_exit_code; report a non-zero code as it is.`,
       'verify:targeted',
     )
@@ -767,8 +778,8 @@ Steps:
       `Run mutmut from scratch in ${project}.
 
 Steps:
-  1. cd ${project} && rm -rf mutants
-  2. cd ${project} && ${mutmutBin} run
+  1. cd ${shq(project)} && rm -rf mutants
+  2. cd ${shq(project)} && ${shq(mutmutBin)} run
      Record the command's exit code as run_exit_code; report a non-zero code as it is.`,
       'verify:fresh',
     )
@@ -815,7 +826,7 @@ const recorded = await callHelper(
     verify_ok: verify.ok,
     verified: verify.verified,
   },
-  RECORD_SCHEMA,
+  { schema: RECORD_SCHEMA },
 )
 
 

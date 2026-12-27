@@ -556,3 +556,12 @@ def test_signed_area_infinite_second_vertex() -> None:
 def test_compare_coordinates_unconvertible_value_is_not_equal(value) -> None:
     """A value which cannot become a float must not make a comparison raise."""
     assert not compare_coordinates((1, 2), (1, value))
+
+
+def test_hull_with_overflowing_coordinates_is_closed() -> None:
+    """No business rule could be found for this behaviour."""
+    pts = [(0, 0), (1e200, 2e200), (3e200, 3e200)]
+
+    hull = convex_hull(pts)
+
+    assert hull[0] == hull[-1]

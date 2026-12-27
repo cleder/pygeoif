@@ -13,7 +13,9 @@ plain deterministic code with a small JSON-in/JSON-out command line::
 
 A project can have thousands of mutants, more than an agent can copy. So the
 helper reads mutmut's results itself and keeps the full lists in ``.mutmut-run/``;
-a response carries counts and only the names of this pass's batch.
+a response carries counts and only the names of this pass's batch. Mutants that
+had fewer turns in a batch go first, so those whose result is not stored cannot
+keep the others waiting; the turns are counted in ``.mutmut-analysis/.turns.json``.
 
 A request is a line ``#fnv1a32 <n>`` followed by one line of JSON. ``n`` is the
 checksum of that JSON text, so a request an agent retyped differently is refused
@@ -39,20 +41,18 @@ import subprocess
 import sys
 import tomllib
 from collections import Counter
-from collections.abc import Iterable
-from collections.abc import Mapping
-from dataclasses import asdict
-from dataclasses import dataclass
-from dataclasses import field
-from datetime import UTC
-from datetime import datetime
+from collections.abc import Iterable, Mapping
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
-from typing import cast
+from typing import Any, TypeVar, cast
 
+T = TypeVar("T")
 STATE_DIR = ".mutmut-analysis"
 V1_FILE = ".mutmut-equivalents.json"
 STATE_VERSION = 2
+# The dot keeps it apart from the per-module files: no module name starts with one.
+TURNS_FILE = ".turns.json"
 DEFAULT_MAX_ATTEMPTS = 2
 # Bounds the batch of names an agent has to copy.
 DEFAULT_MAX_MUTANTS = 50
@@ -126,10 +126,7 @@ def parse_mutant(name: str) -> MutantRef:
     if base.startswith(f"x{CLASS_SEPARATOR}"):
         _, class_name, *function = base.split(CLASS_SEPARATOR)
         return MutantRef(
-            match["module"],
-            class_name,
-            CLASS_SEPARATOR.join(function),
-            number,
+            match["module"], class_name, CLASS_SEPARATOR.join(function), number
         )
     if base.startswith("x_"):
         return MutantRef(match["module"], None, base[2:], number)
@@ -156,6 +153,25 @@ def _scope(tree: ast.Module, class_name: str | None) -> list[ast.stmt]:
     return []
 
 
+def _shape(value: object) -> object:
+    """
+    Describe a syntax tree without the fields that hold nothing.
+
+    ``ast.dump`` differs between Python versions, which add fields and change
+    whether empty ones are printed. Stored hashes must not.
+    """
+    if isinstance(value, ast.AST):
+        fields = (
+            (name, _shape(child))
+            for name, child in ast.iter_fields(value)
+            if child is not None and child != []
+        )
+        return (type(value).__name__, *fields)
+    if isinstance(value, list):
+        return [_shape(item) for item in value]
+    return value
+
+
 def function_hash(source: str, class_name: str | None, function: str) -> str | None:
     """Hash one function's syntax tree, so layout and comments do not matter."""
     try:
@@ -166,7 +182,7 @@ def function_hash(source: str, class_name: str | None, function: str) -> str | N
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and (
             node.name == function
         ):
-            return hashlib.sha256(ast.dump(node).encode()).hexdigest()
+            return hashlib.sha256(repr(_shape(node)).encode()).hexdigest()
     return None
 
 
@@ -311,8 +327,28 @@ def current_function_hash(ctx: Context, ref: MutantRef) -> str | None:
 
 
 def _resolve(ctx: Context, name: str) -> Path:
-    path = Path(name)
+    path = Path(name).expanduser()
     return path if path.is_absolute() else ctx.root / path
+
+
+def _portable(ctx: Context, name: str) -> str:
+    """Write a path relative to the project, or else to the home directory."""
+    path = Path(name).expanduser()
+    if not path.is_absolute():
+        return name
+    if path.is_relative_to(ctx.root.resolve()):
+        return path.relative_to(ctx.root.resolve()).as_posix()
+    if path.is_relative_to(Path.home()):
+        return f"~/{path.relative_to(Path.home()).as_posix()}"
+    return name
+
+
+def _portable_text(ctx: Context, text: str) -> str:
+    """Rewrite the paths cited as ``path:line`` in a piece of evidence."""
+    return CITATION.sub(
+        lambda m: f"{_portable(ctx, m['path'])}:{m['line']}",
+        text,
+    )
 
 
 def _unchanged(ctx: Context, name: str, recorded: str) -> bool:
@@ -332,6 +368,26 @@ def is_current(ctx: Context, record: Record, current_hash: str | None) -> bool:
         _unchanged(ctx, name, recorded)
         for name, recorded in record.dependencies.items()
     )
+
+
+def _load_turns(root: Path) -> dict[str, int]:
+    """Return how many batches each unkilled mutant has been in."""
+    path = root / STATE_DIR / TURNS_FILE
+    if not path.is_file():
+        return {}
+    return cast("dict[str, int]", json.loads(path.read_text(encoding="utf-8")))
+
+
+def _count_turns(ctx: Context, run: "Run", batch: list[str]) -> None:
+    """Count the batch's turn, forgetting the mutants that are no longer unkilled."""
+    turns = Counter(_load_turns(ctx.root))
+    turns.update(batch)
+    unkilled = set(run.gaps) - set(_killed(run, run.gaps))
+    kept = {name: count for name, count in turns.items() if name in unkilled}
+    path = ctx.root / STATE_DIR / TURNS_FILE
+    path.parent.mkdir(exist_ok=True)
+    text = json.dumps(kept, indent=2, sort_keys=True) + "\n"
+    path.write_text(text, encoding="utf-8")
 
 
 class Store:
@@ -408,6 +464,9 @@ def _triage(store: Store, gaps: Iterable[str]) -> Triage:
             candidates.append(name)
         else:
             getattr(result, record.status).append(name)
+    # A stable sort: mutants with equal turns keep their order.
+    turns = _load_turns(store.ctx.root)
+    candidates.sort(key=lambda name: turns.get(name, 0))
     cut = store.ctx.settings.max_mutants_per_pass
     result.to_analyze = candidates[:cut]
     result.deferred = candidates[cut:]
@@ -482,7 +541,7 @@ def _dependencies(
     if missing:
         msg = f"depends_on names files that do not exist: {', '.join(missing)}"
         raise StateError(msg)
-    return {p: blob_hash(_resolve(ctx, p)) for p in paths}
+    return {_portable(ctx, p): blob_hash(_resolve(ctx, p)) for p in paths}
 
 
 def _new_record(ctx: Context, analysis: Analysis, key: str) -> Record:
@@ -493,7 +552,7 @@ def _new_record(ctx: Context, analysis: Analysis, key: str) -> Record:
         mutmut_version=ctx.mutmut_version,
         config_hash=ctx.config_hash,
         last_reason=analysis.reason,
-        evidence=list(analysis.evidence),
+        evidence=[_portable_text(ctx, e) for e in analysis.evidence],
         summary=analysis.summary,
         business_rule=analysis.business_rule.strip(),
         source=analysis.source.strip(),
@@ -541,8 +600,7 @@ class _Pass:
     def apply(self) -> _Findings:
         """Apply every analysis, then forget the mutants that are now killed."""
         for analysis in sorted(
-            self.run.analyses,
-            key=lambda a: mutant_sort_key(a.mutant),
+            self.run.analyses, key=lambda a: mutant_sort_key(a.mutant)
         ):
             self._one(analysis)
         self.findings.unresolved.update(self.run.unanalyzed)
@@ -594,6 +652,8 @@ class _Pass:
         name = analysis.mutant
         if name in self.run.config_problems:
             self.findings.config_problems.add(name)
+        elif not self.run.verify_ok:
+            self.findings.unresolved.add(name)
         elif name in self.run.write_failures:
             self._attempt(analysis, key, self.run.write_failures[name])
         else:
@@ -602,7 +662,7 @@ class _Pass:
     def _verified(self, analysis: Analysis, key: str) -> None:
         """Judge a mutant a test was written for by what Verify saw."""
         name = analysis.mutant
-        if name not in self.run.written or not self.run.verify_ok:
+        if name not in self.run.written:
             self.findings.unresolved.add(name)
             return
         outcome = self.run.status.get(name)
@@ -637,14 +697,20 @@ def _records_with(store: Store, gaps: list[str], status: str) -> list[Record]:
     return [r for r in found if r is not None and r.status == status]
 
 
-def record(ctx: Context, run: Run) -> dict[str, Any]:
-    """Count the pass, update the state files and return the summary."""
+def record(ctx: Context, run: Run, sent: Triage | None = None) -> dict[str, Any]:
+    """
+    Count the pass, update the state files and return the summary.
+
+    ``sent`` is the split the pass worked from. The tests the pass wrote can
+    expire a verdict, so splitting again may not give the same batch.
+    """
     store = Store(ctx)
-    split = _triage(store, run.gaps)
+    split = sent or _triage(store, run.gaps)
     _validate_counts(split.to_analyze, run)
     findings = _Pass(store, run).apply()
     summary = _summary(store, run, split, findings)
     store.flush()
+    _count_turns(ctx, run, split.to_analyze)
     return summary
 
 
@@ -765,13 +831,17 @@ def take_snapshot(root: Path, label: str, mutmut: str) -> dict[str, str]:
     The ``start`` snapshot begins a pass, so it removes the previous pass's files.
     """
     _require(label in SNAPSHOTS, f"field label must be one of {', '.join(SNAPSHOTS)}")
-    done = subprocess.run(  # noqa: S603
-        [mutmut, "results", "--all", "true"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        done = subprocess.run(  # noqa: S603
+            [mutmut, "results", "--all", "true"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as error:
+        msg = f"could not run mutmut: {error}"
+        raise StateError(msg) from error
     _require(
         done.returncode == 0,
         f"mutmut results exited with {done.returncode}: {done.stderr.strip()[-300:]}",
@@ -794,21 +864,41 @@ def load_snapshot(root: Path, label: str) -> dict[str, str]:
     return cast("dict[str, str]", json.loads(path.read_text(encoding="utf-8")))
 
 
+def _batch_path(root: Path) -> Path:
+    return root / RUN_DIR / "batch.json"
+
+
+def _save_batch(root: Path, split: Triage) -> None:
+    _batch_path(root).write_text(json.dumps(asdict(split)), encoding="utf-8")
+
+
+def _load_batch(root: Path) -> Triage | None:
+    """Return the batch this pass's triage sent out, if there was one."""
+    path = _batch_path(root)
+    if not path.is_file():
+        return None
+    return Triage(**json.loads(path.read_text(encoding="utf-8")))
+
+
 def _gaps(statuses: Mapping[str, str]) -> list[str]:
     return [name for name, status in statuses.items() if status in GAP_STATUSES]
 
 
 def _snapshot_reply(statuses: Mapping[str, str]) -> dict[str, Any]:
+    total, gaps = len(statuses), len(_gaps(statuses))
     return {
-        "total": len(statuses),
-        "gaps": len(_gaps(statuses)),
+        "total": total,
+        "gaps": gaps,
         "counts": dict(Counter(statuses.values())),
+        # A miscopied number could report a clean run.
+        "checksum": fnv1a32([f"{total} {gaps}"]),
     }
 
 
 def _triage_reply(ctx: Context) -> dict[str, Any]:
     start = load_snapshot(ctx.root, "start")
     split = triage(ctx, _gaps(start))
+    _save_batch(ctx.root, split)
     no_tests = [n for n in split.to_analyze if start[n] == "no tests"]
     return {
         "gaps": len(_gaps(start)),
@@ -863,8 +953,9 @@ def _record_reply(ctx: Context, payload: Mapping[str, Any]) -> dict[str, Any]:
             targeted = load_snapshot(ctx.root, "targeted")
         status = {n: fresh.get(n, "missing from the fresh run") for n in gaps}
     run = _run_from(payload, gaps, status)
-    batch = set(triage(ctx, gaps).to_analyze)
-    summary = record(ctx, run)
+    sent = _load_batch(ctx.root)
+    batch = set((sent or triage(ctx, gaps)).to_analyze)
+    summary = record(ctx, run, sent)
     summary["new_gaps"] = sorted(set(_gaps(fresh)) - set(gaps), key=mutant_sort_key)
     summary["contradictions"] = _contradictions(run.written, targeted, fresh)
     path = ctx.root / RUN_DIR / "summary.json"
@@ -910,7 +1001,9 @@ def _is_string_map(value: object) -> bool:
     return _is_strings(list(value)) and _is_strings(list(value.values()))
 
 
-def _field[T](payload: Mapping[str, Any], key: str, kind: type[T]) -> T:
+def _field(  # noqa: UP047
+    payload: Mapping[str, Any], key: str, kind: type[T]
+) -> T:
     """Return a request field of one type, or raise naming the field."""
     _require(key in payload, f"missing field: {key}")
     value = payload[key]
