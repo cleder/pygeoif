@@ -1,0 +1,21 @@
+{
+  "pygeoif.coordinates.x__normalised__mutmut_11": 1,
+  "pygeoif.coordinates.x_point_values__mutmut_18": 1,
+  "pygeoif.factories.x__multipolygon_member__mutmut_13": 1,
+  "pygeoif.factories.x_get_oriented_ring__mutmut_9": 1,
+  "pygeoif.factories.x_shape__mutmut_26": 1,
+  "pygeoif.feature.x_feature_geo_interface_equals__mutmut_13": 1,
+  "pygeoif.feature.x_feature_geo_interface_equals__mutmut_2": 1,
+  "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_11": 1,
+  "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_31": 1,
+  "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_32": 1,
+  "pygeoif.feature.x\u01c1FeatureCollection\u01c1__eq____mutmut_9": 1,
+  "pygeoif.functions.x_compare_coordinates__mutmut_23": 1,
+  "pygeoif.functions.x_compare_coordinates__mutmut_26": 1,
+  "pygeoif.functions.x_compare_geo_interface__mutmut_45": 1,
+  "pygeoif.functions.x_compare_geo_interface__mutmut_46": 1,
+  "pygeoif.functions.x_convex_hull__mutmut_4": 1,
+  "pygeoif.functions.x_move_coordinate__mutmut_1": 1,
+  "pygeoif.functions.x_move_coordinate__mutmut_32": 1,
+  "pygeoif.geometry.x\u01c1_Geometry\u01c1__eq____mutmut_11": 1
+}

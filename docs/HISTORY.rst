@@ -6,6 +6,13 @@ Changelog
 
 - fix ``force_3d`` adding its z argument to existing z values instead of
   preserving them.
+- fix ``force_2d`` and ``force_3d`` raising ``AttributeError`` for empty
+  geometries.
+- fix ``compare_coordinates`` raising ``OverflowError`` or ``ValueError`` instead
+  of returning ``False`` for values which cannot be converted to ``float``, such as
+  those in the ``__geo_interface__`` of another object compared with ``==``.
+- fix ``compare_geo_interface`` reporting geometry collections of different length
+  as equal when the extra member has the type ``None`` and no coordinates.
 - replace ``mypy`` with ``pyrefly``, ``ty``, and ``zuban`` for static type checking.
 - fix ``centroid`` and ``signed_area`` losing precision for coordinates far from the
   origin, which made ``LinearRing.centroid`` silently inaccurate or ``None`` for valid
@@ -30,6 +37,12 @@ Changelog
 - ``from_wkt`` rejects ``M`` and ``ZM`` geometries, whose measures were read as z
   values before, and requires three coordinates for ``Z`` geometries (#424).
 - the WKT of a geometry has the ``Z`` tag only if all its points have a z value.
+- constructors also accept ``Point((x, y))`` and ``Point(point)``, ``Point`` objects
+  as coordinates of lines, rings, polygons and multi part geometries, and ``Polygon``
+  objects in ``MultiPolygon``, as Shapely does (#437).
+- fix a list and a tuple with the same values not being recognised as duplicates.
+- ``MultiPolygon(..., unique=True)`` compares rings as they are built, so an unclosed
+  and a closed ring with the same points are duplicates.
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
 
 

@@ -16,6 +16,7 @@
 #   Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """Geometry Factories."""
 
+import math
 import re
 from re import Pattern
 from typing import TYPE_CHECKING
@@ -23,6 +24,7 @@ from typing import Any
 from typing import TypeAlias
 from typing import cast
 
+from pygeoif.coordinates import num
 from pygeoif.exceptions import DimensionError
 from pygeoif.exceptions import WKTParserError
 from pygeoif.functions import move_geo_interface
@@ -159,24 +161,6 @@ def shape(
         return GeometryCollection(geometries)
     msg = f"[{geometry['type']} is not implemented"
     raise NotImplementedError(msg)
-
-
-def num(number: str) -> float:
-    """
-    Return a float or integer from a string.
-
-    Parameters
-    ----------
-    number : str
-        a string representing a number
-
-    Returns
-    -------
-    float or an integer if the string can be converted to an integer
-
-    """
-    f = float(number)
-    return int(f) if int(f) == f else f
 
 
 def _parse_groups(text: str) -> _Group:
@@ -374,6 +358,31 @@ def mapping(
     return ob.__geo_interface__
 
 
+def _empty_geometry(
+    context: GeoType | GeoCollectionType,
+) -> Geometry | GeometryCollection | None:
+    if isinstance(context, GeometryCollection) and context.is_empty:
+        return GeometryCollection(())
+    if isinstance(context, Point) and context.is_empty:
+        return type(context)(math.nan, math.nan)
+    if (
+        isinstance(
+            context,
+            (
+                LineString,
+                LinearRing,
+                Polygon,
+                MultiPoint,
+                MultiLineString,
+                MultiPolygon,
+            ),
+        )
+        and context.is_empty
+    ):
+        return type(context)(())
+    return None
+
+
 def force_2d(
     context: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
@@ -387,6 +396,8 @@ def force_2d(
     >>> force_2d(LineString([(0, 0, 0), (0, 1, 1), (1, 1, 2)]))
     LineString(((0, 0), (0, 1), (1, 1)))
     """
+    if (empty := _empty_geometry(context)) is not None:
+        return empty
     geometry = mapping(context)
     return shape(move_geo_interface(geometry, (0, 0)))
 
@@ -454,6 +465,8 @@ def force_3d(
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
+    if (empty := _empty_geometry(context)) is not None:
+        return empty
     geometry = mapping(context)
     return shape(_force_3d_geo_interface(geometry, z))
 

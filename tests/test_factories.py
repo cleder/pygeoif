@@ -141,6 +141,24 @@ def test_force2d_collection() -> None:
     assert list(gc2d.geoms) == [geometry.Point(-1, 1), geometry.Point(-2, 2)]
 
 
+def test_force_dimensionality_empty_geometries() -> None:
+    empty_geometries = [
+        geometry.Point(None, None),
+        geometry.LineString(()),
+        geometry.LinearRing(()),
+        geometry.Polygon(()),
+        geometry.MultiPoint(()),
+        geometry.MultiLineString(()),
+        geometry.MultiPolygon(()),
+        geometry.GeometryCollection(()),
+    ]
+    for empty in empty_geometries:
+        for force in (factories.force_2d, factories.force_3d):
+            result = force(empty)
+            assert type(result) is type(empty)
+            assert result.is_empty
+
+
 def test_force_2d_nongeo() -> None:
     with pytest.raises(AttributeError):
         factories.force_2d((1, 2, 3))
@@ -336,7 +354,10 @@ class TestWKT:
         ],
     )
     def test_wkt_m_values_are_rejected(self, wkt) -> None:
-        with pytest.raises(factories.WKTParserError, match="M values"):
+        with pytest.raises(
+            factories.WKTParserError,
+            match=r": M values are not supported$",
+        ):
             factories.from_wkt(wkt)
 
     @pytest.mark.parametrize(

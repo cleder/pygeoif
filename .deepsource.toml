@@ -1,5 +1,11 @@
 version = 1
 
+# Copied from gpc-init and maintained there.
+exclude_patterns = [
+  ".claude/**",
+  "scripts/**",
+]
+
 [[analyzers]]
 name = "python"
 enabled = true
