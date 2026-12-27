@@ -213,3 +213,46 @@ HOLED = geometry.Polygon(
 )
 def test_multipolygon_from_polygons(build, expected) -> None:
     assert build().wkt == expected
+
+
+@pytest.mark.parametrize(
+    "coordinates",
+    [lambda: iter((1, 2)), lambda: map(int, "12"), lambda: (c for c in (1, 2))],
+)
+def test_point_coordinates_from_an_iterator(coordinates) -> None:
+    point = factories.shape({"type": "Point", "coordinates": coordinates()})
+
+    assert point.wkt == "POINT (1 2)"
+    assert geometry.MultiPoint([coordinates()]).wkt == "MULTIPOINT ((1 2))"
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: geometry.LineString([[(1, 2)], [(3, 4)]]),
+        lambda: geometry.LineString([[(1, 2)], (3, 4)]),
+        lambda: geometry.Polygon([[(0, 0)], [(1, 0)], [(1, 1)]]),
+        lambda: geometry.MultiPoint([((1, 2),)]),
+        lambda: geometry.MultiLineString([[[(1, 2)], [(3, 4)]]]),
+        lambda: geometry.Point.from_coordinates([[(1, 2)]]),
+        lambda: factories.shape({"type": "MultiPoint", "coordinates": [[(1, 2)]]}),
+        lambda: geometry.Point(((1, 2), (3, 4))),
+        lambda: geometry.Point(("1", "2")),
+        lambda: geometry.Point((1, None)),
+        lambda: geometry.MultiPolygon([(RING, None)], unique=True),
+    ],
+)
+def test_wrapped_or_invalid_values_are_rejected(build) -> None:
+    with pytest.raises(TypeError):
+        build()
+
+
+def test_unique_polygons_from_points() -> None:
+    polygons = geometry.MultiPolygon([([P, Q, R],), (RING,)], unique=True)
+
+    assert polygons.wkt == "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))"
+
+
+def test_unique_polygon_from_an_iterator_of_numbers_is_rejected() -> None:
+    with pytest.raises(TypeError):
+        geometry.MultiPolygon([[iter((1, 2))]], unique=True)

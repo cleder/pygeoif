@@ -31,13 +31,14 @@ from typing import cast
 
 from typing_extensions import override
 
-from pygeoif.coordinates import as_point
 from pygeoif.coordinates import line_points
+from pygeoif.coordinates import normalise_point
 from pygeoif.coordinates import point_values
 from pygeoif.coordinates import polygon_rings
 from pygeoif.coordinates import unique_lines
 from pygeoif.coordinates import unique_points
 from pygeoif.coordinates import unique_polygons
+from pygeoif.coordinates import unpacked
 from pygeoif.exceptions import DimensionError
 from pygeoif.functions import centroid
 from pygeoif.functions import compare_coordinates
@@ -343,17 +344,14 @@ class Point(_Geometry):
     @classmethod
     def from_coordinates(cls, coordinates: Sequence[PointType]) -> "Point":
         """Construct a point from coordinates."""
-        return cls(*coordinates[0])
+        return cls(*unpacked(coordinates[0]))
 
     @classmethod
     @override
     def _from_dict(cls, geo_interface: GeoInterface) -> "Point":
         cls._check_dict(geo_interface)
         coordinates = cast("Sequence[float]", geo_interface["coordinates"])
-        if len(coordinates) == 1:
-            msg = "A Point needs two or three coordinates"
-            raise TypeError(msg)
-        return cls(*cast("PointType", coordinates))
+        return cls(*unpacked(coordinates))
 
     @override
     def _get_bounds(self) -> Bounds:
@@ -467,7 +465,7 @@ class LineString(_Geometry):
 
     @staticmethod
     def _set_geoms(coordinates: LineType) -> tuple[Point, ...]:
-        points = (Point(*coord) for coord in line_points(coordinates))
+        points = (Point(*unpacked(coord)) for coord in line_points(coordinates))
         return tuple(point for point in points if point)
 
     @override
@@ -774,7 +772,11 @@ class MultiPoint(_MultiGeometry):
         """
         if unique:
             points = unique_points(points)
-        object.__setattr__(self, "_geoms", tuple(Point(*as_point(p)) for p in points))
+        object.__setattr__(
+            self,
+            "_geoms",
+            tuple(Point(*unpacked(normalise_point(p))) for p in points),
+        )
 
     def __len__(self) -> int:
         """Return the number of points in this MultiPoint."""

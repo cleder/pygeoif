@@ -5,9 +5,14 @@ Everything which interprets what a caller passed in belongs here, so that the
 rules for it are in one place.
 """
 
+from collections.abc import Callable
+from collections.abc import Hashable
+from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
+from numbers import Number
 from typing import Any
+from typing import TypeVar
 from typing import cast
 
 from pygeoif.exceptions import DimensionError
@@ -15,6 +20,8 @@ from pygeoif.functions import dedupe
 from pygeoif.types import LineType
 from pygeoif.types import PointType
 from pygeoif.types import PolygonType
+
+_T = TypeVar("_T")
 
 
 def num(number: str) -> float:
@@ -40,23 +47,41 @@ def _is_geometry(value: object, geom_type: str) -> bool:
     return getattr(value, "geom_type", None) == geom_type
 
 
+def unpacked(values: Iterable[float]) -> PointType:
+    """
+    Return the values which are to be spread over the x, y and z of a Point.
+
+    A single value is rejected, so that a wrapped point such as ``[(1, 2)]`` is
+    not mistaken for the one argument form of Point.
+    """
+    result = tuple(values)
+    if len(result) == 1:
+        msg = "A Point needs two or three coordinates"
+        raise TypeError(msg)
+    return cast("PointType", result)
+
+
 def point_values(point: object) -> PointType:
     """Return the values of a point given as a Point or as a sequence."""
     if _is_geometry(point, "Point"):
         p = cast("Any", point)
         values = (p.x, p.y, p.z) if p.has_z else (p.x, p.y)
         return cast("PointType", values)
-    if isinstance(point, (tuple, list)) and len(point) in {2, 3}:
+    if (
+        isinstance(point, (tuple, list))
+        and len(point) in {2, 3}
+        and all(isinstance(value, Number) for value in point)
+    ):
         return cast("PointType", tuple(point))
-    msg = f"Expected a Point or two or three coordinates, not {point!r}"
+    msg = f"Expected a Point or two or three numbers, not {point!r}"
     raise TypeError(msg)
 
 
-def as_point(point: object) -> PointType:
+def normalise_point(point: object) -> PointType:
     """
     Return a Point or a list of values as a tuple, so that equal points compare equal.
 
-    Anything else is returned unchanged.
+    Anything else is returned unchanged and is not checked.
     """
     if isinstance(point, list):
         return cast("PointType", tuple(point))
@@ -68,7 +93,7 @@ def as_point(point: object) -> PointType:
 def line_points(coordinates: LineType) -> Iterator[PointType]:
     """Return the points of a line, without consecutive duplicates."""
     last_len = None
-    points = cast("LineType", map(as_point, coordinates))
+    points = cast("LineType", map(normalise_point, coordinates))
     for coord in dedupe(points):
         if len(coord) != last_len and last_len is not None:
             msg = "All coordinates must have the same dimension"
@@ -77,20 +102,26 @@ def line_points(coordinates: LineType) -> Iterator[PointType]:
         yield coord
 
 
+def _unique_by(items: Iterable[_T], key: Callable[[_T], Hashable]) -> list[_T]:
+    """Remove items with the same key, keeping the order of first appearance."""
+    unique: dict[Hashable, _T] = {}
+    for item in items:
+        unique.setdefault(key(item), item)
+    return list(unique.values())
+
+
+def _line_key(line: LineType) -> tuple[PointType, ...]:
+    return tuple(map(normalise_point, line))
+
+
 def unique_points(points: Sequence[PointType]) -> list[PointType]:
     """Remove duplicate points, keeping the order of first appearance."""
-    unique: dict[Any, PointType] = {}
-    for point in points:
-        unique.setdefault(tuple(as_point(point)), point)
-    return list(unique.values())
+    return _unique_by(points, lambda point: tuple(normalise_point(point)))
 
 
 def unique_lines(lines: Sequence[LineType]) -> list[LineType]:
     """Remove duplicate lines, keeping the order of first appearance."""
-    unique: dict[Any, LineType] = {}
-    for line in lines:
-        unique.setdefault(tuple(map(as_point, line)), line)
-    return list(unique.values())
+    return _unique_by(lines, _line_key)
 
 
 def polygon_rings(polygon: PolygonType) -> tuple[LineType, Sequence[LineType] | None]:
@@ -98,17 +129,17 @@ def polygon_rings(polygon: PolygonType) -> tuple[LineType, Sequence[LineType] | 
     if _is_geometry(polygon, "Polygon"):
         p = cast("Any", polygon)
         return p.exterior.coords, [interior.coords for interior in p.interiors]
-    holes = polygon[1] if len(polygon) == 2 else None  # noqa: PLR2004
+    holes = polygon[1] if len(polygon) == 2 else ()  # noqa: PLR2004
     return polygon[0], holes
+
+
+def _polygon_key(polygon: PolygonType) -> Hashable:
+    shell, holes = polygon_rings(polygon)
+    rings = (shell, *cast("Sequence[LineType]", holes))
+    # tuple() of each point, so that anything which is not a point raises here
+    return tuple(tuple(tuple(normalise_point(p)) for p in ring) for ring in rings)
 
 
 def unique_polygons(polygons: Sequence[PolygonType]) -> list[PolygonType]:
     """Remove duplicate polygons, keeping the order of first appearance."""
-    unique: dict[Any, PolygonType] = {}
-    for polygon in polygons:
-        shell, holes = polygon_rings(polygon)
-        key = tuple(
-            tuple(tuple(point) for point in ring) for ring in (shell, *(holes or ()))
-        )
-        unique.setdefault(key, polygon)
-    return list(unique.values())
+    return _unique_by(polygons, _polygon_key)
