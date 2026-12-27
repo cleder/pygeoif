@@ -231,7 +231,7 @@ def test_force_3d_empty_coordinates() -> None:
 
     result = factories.force_3d(context)
 
-    assert type(result) is geometry.LineString
+    assert isinstance(result, geometry.LineString)
     assert result.is_empty
 
 
