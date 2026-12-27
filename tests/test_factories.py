@@ -1,6 +1,7 @@
 """Test the geometry factories."""
 
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -187,6 +188,51 @@ def test_force_3d_point_with_z() -> None:
     assert p3d.y == 0
     assert p3d.z == 1
     assert p3d.has_z
+
+
+def test_force_3d_preserves_existing_z() -> None:
+    p = geometry.Point(0, 0, 5)
+    p3d = factories.force_3d(p, 1)
+    assert p3d == geometry.Point(0, 0, 5)
+
+    gc = geometry.GeometryCollection(
+        [geometry.Point(1, 2), geometry.Point(3, 4, 5)],
+    )
+    gc3d = factories.force_3d(gc, 1)
+    assert list(gc3d.geoms) == [
+        geometry.Point(1, 2, 1),
+        geometry.Point(3, 4, 5),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("interface", "expected"),
+    [
+        (
+            {"type": "Point", "coordinates": (1, 2, 3, 4)},
+            geometry.Point(1, 2, 3),
+        ),
+        (
+            {"type": "LineString", "coordinates": ((1, 2, 3, 4), (5, 6, 7, 8))},
+            geometry.LineString(((1, 2, 3), (5, 6, 7))),
+        ),
+    ],
+)
+def test_force_3d_drops_extra_dimensions(interface, expected) -> None:
+    context = SimpleNamespace(__geo_interface__=interface)
+
+    assert factories.force_3d(context) == expected
+
+
+def test_force_3d_empty_coordinates() -> None:
+    context = SimpleNamespace(
+        __geo_interface__={"type": "LineString", "coordinates": ()},
+    )
+
+    result = factories.force_3d(context)
+
+    assert isinstance(result, geometry.LineString)
+    assert result.is_empty
 
 
 def test_force_3d_point_noop() -> None:

@@ -4,6 +4,8 @@ Changelog
 1.7.0 (unreleased)
 --------------------
 
+- fix ``force_3d`` adding its z argument to existing z values instead of
+  preserving them.
 - fix ``force_2d`` and ``force_3d`` raising ``AttributeError`` for empty
   geometries.
 - fix ``compare_coordinates`` raising ``OverflowError`` or ``ValueError`` instead
