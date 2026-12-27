@@ -78,6 +78,27 @@ def test_geometry_collection_as_feature(gc: geometry.GeometryCollection) -> None
     assert collection == ReadOnlyGeoInterface(collection)
 
 
+@given(points(srs=epsg4326), integers(min_value=1, max_value=10))
+def test_shared_nested_collection(point: geometry.Point, depth: int) -> None:
+    nested = geometry.GeometryCollection([point])
+    for _ in range(depth):
+        nested = geometry.GeometryCollection([nested])
+    shared = nested.__geo_interface__
+    external = SimpleNamespace(
+        __geo_interface__={
+            "type": "Feature",
+            "geometry": {"type": "GeometryCollection", "geometries": [shared, shared]},
+        },
+    )
+    member = feature.Feature(geometry.GeometryCollection([nested, nested]))
+    assert member == external
+    assert member.geometry.bounds == point.bounds
+    assert feature.feature_geo_interface_equals(
+        external.__geo_interface__,
+        external.__geo_interface__,
+    )
+
+
 @given(lists(points(), max_size=10))
 @example([])
 def test_feature_bounds_ignore_empty_members(members: list[geometry.Point]) -> None:

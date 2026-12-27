@@ -183,25 +183,33 @@ def compare_geo_interface(
     first: GeoInterface | GeoCollectionInterface,
     second: GeoInterface | GeoCollectionInterface,
 ) -> bool:
-    """Compare two geo interfaces."""
+    """Compare corresponding geometries without recursing into collections."""
+    pending = [(first, second)]
+    seen: set[tuple[int, int]] = set()
     try:
-        first_type = first["type"]
-        second_type = second["type"]
-        if first_type != second_type:
-            return False
-        if first_type == "GeometryCollection":
-            first_geometries = cast("GeoCollectionInterface", first)["geometries"]
-            second_geometries = cast("GeoCollectionInterface", second)["geometries"]
-            return len(first_geometries) == len(second_geometries) and all(
-                compare_geo_interface(first=g1, second=g2)
-                for g1, g2 in zip(first_geometries, second_geometries, strict=True)
-            )
-        return compare_coordinates(
-            coords=cast("GeoInterface", first)["coordinates"],
-            other=cast("GeoInterface", second)["coordinates"],
-        )
-    except KeyError:
+        while pending:
+            left, right = pending.pop()
+            if left["type"] != right["type"]:
+                return False
+            if left["type"] == "GeometryCollection":
+                # External mappings may share or refer back to a collection.
+                pair = (id(left), id(right))
+                if pair in seen:
+                    continue
+                seen.add(pair)
+                members = left["geometries"]
+                others = cast("GeoCollectionInterface", right)["geometries"]
+                if len(members) != len(others):
+                    return False
+                pending.extend(zip(members, others, strict=True))
+            elif not compare_coordinates(
+                coords=left["coordinates"],
+                other=cast("GeoInterface", right)["coordinates"],
+            ):
+                return False
+    except (KeyError, TypeError):
         return False
+    return True
 
 
 def move_coordinate(

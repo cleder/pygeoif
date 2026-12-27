@@ -13,6 +13,7 @@ from pygeoif import feature
 from pygeoif import geometry
 
 if TYPE_CHECKING:
+    from pygeoif.types import GeoCollectionInterface
     from pygeoif.types import GeoFeatureInterface
 
 
@@ -86,6 +87,7 @@ class TestFeature:
                 else {"type": "GeometryCollection", "geometries": ()}
             ),
         }
+        assert member != member  # noqa: PLR0124
         assert member != feature.Feature(empty)
         assert member != unittest.mock.Mock(__geo_interface__=interface)
         assert feature.FeatureCollection([member]) != feature.FeatureCollection(
@@ -96,15 +98,35 @@ class TestFeature:
         )
 
     def test_deeply_nested_feature_comparison(self) -> None:
-        nested = geometry.GeometryCollection([self.a])
+        nested = geometry.GeometryCollection([geometry.Point(1, 2)])
+        same = geometry.GeometryCollection([geometry.Point(1, 2)])
+        different = geometry.GeometryCollection([geometry.Point(2, 1)])
+        interface: GeoCollectionInterface = nested.__geo_interface__
         for _ in range(sys.getrecursionlimit()):
-            nested = geometry.GeometryCollection([self.a, nested])
+            nested = geometry.GeometryCollection([nested])
+            same = geometry.GeometryCollection([same])
+            different = geometry.GeometryCollection([different])
+            interface = {"type": "GeometryCollection", "geometries": (interface,)}
         member = feature.Feature(nested)
-        assert member != feature.Feature(nested)
-        assert member != unittest.mock.Mock(__geo_interface__=self.f1.__geo_interface__)
-        assert feature.FeatureCollection([member]) != unittest.mock.Mock(
-            __geo_interface__=feature.FeatureCollection([self.f1]).__geo_interface__,
+        assert member == feature.Feature(nested)
+        assert member == feature.Feature(same)
+        assert member != feature.Feature(different)
+        assert member != self.f1
+        assert self.f1 != member
+        external = {"type": "Feature", "geometry": interface}
+        assert member == unittest.mock.Mock(__geo_interface__=external)
+        collection = feature.FeatureCollection([member])
+        assert collection == feature.FeatureCollection([feature.Feature(same)])
+        assert collection == unittest.mock.Mock(
+            __geo_interface__={"type": "FeatureCollection", "features": [external]},
         )
+        assert collection.bounds == (1, 2, 1, 2)
+
+    def test_external_interface_missing_key(self) -> None:
+        other = unittest.mock.Mock()
+        type(other).__geo_interface__ = unittest.mock.PropertyMock(side_effect=KeyError)
+        assert self.f1 != other
+        assert self.fc != other
 
     def test_feature_neq_no_geo_interface(self) -> None:
         assert self.f1 != object()
@@ -315,7 +337,12 @@ class TestFeature:
 
     @pytest.mark.parametrize(
         "interface",
-        [{}, {"type": "FeatureCollection"}, {"type": "Feature", "features": []}],
+        [
+            {},
+            {"type": "FeatureCollection"},
+            {"type": "Feature", "features": []},
+            {"type": "FeatureCollection", "features": ""},
+        ],
     )
     def test_empty_featurecollection_invalid_interface(
         self,

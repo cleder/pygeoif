@@ -734,10 +734,16 @@ class _MultiGeometry(_Geometry):
 
     @override
     def _get_bounds(self) -> Bounds:
-        """Return the X-Y bounding box."""
-        geom_bounds = list(
-            zip(*(geom.bounds for geom in self.geoms), strict=True),
-        )
+        """Return the X-Y bounding box without descending recursively."""
+        pending = list(self.geoms)
+        bounds = []
+        while pending:
+            geom = pending.pop()
+            if isinstance(geom, GeometryCollection):
+                pending.extend(geom.geoms)
+            else:
+                bounds.append(geom.bounds)
+        geom_bounds = list(zip(*bounds, strict=True))
         return (
             min(geom_bounds[0]),
             min(geom_bounds[1]),
@@ -1101,6 +1107,12 @@ class GeometryCollection(_MultiGeometry):
         """
         object.__setattr__(self, "_geoms", tuple(geom for geom in geometries if geom))
 
+    @property
+    @override
+    def is_empty(self) -> bool:
+        """The constructor already discarded all empty members."""
+        return len(self) == 0
+
     @override
     def __eq__(self, other: object) -> bool:
         """
@@ -1149,11 +1161,29 @@ class GeometryCollection(_MultiGeometry):
     @property
     @override
     def __geo_interface__(self) -> GeoCollectionInterface:
-        """Return the geo interface of the collection."""
-        return {
+        """Build nested interfaces iteratively, preserving member order."""
+        result: GeoCollectionInterface = {
             "type": "GeometryCollection",
-            "geometries": tuple(geom.__geo_interface__ for geom in self.geoms),
+            "geometries": (),
         }
+        pending: list[tuple[GeometryCollection, GeoCollectionInterface]] = [
+            (self, result),
+        ]
+        while pending:
+            collection, interface = pending.pop()
+            members: list[GeoInterface | GeoCollectionInterface] = []
+            for geom in collection.geoms:
+                if isinstance(geom, GeometryCollection):
+                    child: GeoCollectionInterface = {
+                        "type": "GeometryCollection",
+                        "geometries": (),
+                    }
+                    pending.append((geom, child))
+                    members.append(child)
+                else:
+                    members.append(geom.__geo_interface__)
+            interface["geometries"] = tuple(members)
+        return result
 
     @override
     def _prepare_hull(self) -> Iterable[Point2D]:

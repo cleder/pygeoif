@@ -35,6 +35,14 @@ from pygeoif.types import GeoFeatureInterface
 from pygeoif.types import GeoInterface
 
 
+def _external_interface(other: object) -> object:
+    """Treat a missing key in an external geo interface as a failed match."""
+    try:
+        return getattr(other, "__geo_interface__", None)
+    except KeyError:
+        return None
+
+
 def feature_geo_interface_equals(
     my_interface: GeoFeatureInterface,
     other_interface: GeoFeatureInterface,
@@ -96,16 +104,12 @@ class Feature:
     def __eq__(self, other: object) -> bool:
         """Compare features by id, properties and geometry."""
         if isinstance(other, Feature):
-            try:
-                return (
-                    self.id == other.id
-                    and self.properties == other.properties
-                    and self.geometry == other.geometry
-                )
-            except RecursionError:
-                return False
-        interface = getattr(other, "__geo_interface__", None)
-        return _matches_external_feature(self, interface)
+            return (
+                self.id == other.id
+                and self.properties == other.properties
+                and self.geometry == other.geometry
+            )
+        return _matches_external_feature(self, _external_interface(other))
 
     def __repr__(self) -> str:
         """Return the representation."""
@@ -151,13 +155,10 @@ def _matches_external_feature(member: Feature, interface: object) -> bool:
     """Check an external feature, including members of a feature collection."""
     if not isinstance(interface, Mapping):
         return False
-    try:
-        return not member.geometry.is_empty and feature_geo_interface_equals(
-            my_interface=member.__geo_interface__,
-            other_interface=cast("GeoFeatureInterface", interface),
-        )
-    except (RecursionError, TypeError):
-        return False
+    return not member.geometry.is_empty and feature_geo_interface_equals(
+        my_interface=member.__geo_interface__,
+        other_interface=cast("GeoFeatureInterface", interface),
+    )
 
 
 class FeatureCollection:
@@ -202,7 +203,7 @@ class FeatureCollection:
             return len(self) == len(other) and all(
                 mine == theirs for mine, theirs in zip(self, other, strict=True)
             )
-        return self._equals_geo_interface(getattr(other, "__geo_interface__", None))
+        return self._equals_geo_interface(_external_interface(other))
 
     def _equals_geo_interface(self, interface: object) -> bool:
         """Compare the collection with an external geo interface."""
@@ -214,6 +215,7 @@ class FeatureCollection:
         features = interface.get("features")
         return (
             isinstance(features, Sequence)
+            and not isinstance(features, (str, bytes))
             and len(self) == len(features)
             and all(
                 _matches_external_feature(mine, theirs)
