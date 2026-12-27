@@ -133,7 +133,7 @@ def _point_coords_2d(
 
     Returns:
     -------
-        A tuple of latitude and longitude values generated using the draw function.
+        A tuple of longitude and latitude values.
 
     """
     longitudes = coordinate()
@@ -141,7 +141,7 @@ def _point_coords_2d(
     if srs:
         longitudes = srs.longitudes()
         latitudes = srs.latitudes()
-    return draw(st.tuples(latitudes, longitudes))
+    return draw(st.tuples(longitudes, latitudes))
 
 
 @st.composite
@@ -160,7 +160,7 @@ def _point_coords_3d(
 
     Returns:
     -------
-        A tuple representing the generated 3D points.
+        A tuple of longitude, latitude and elevation values.
 
     """
     longitudes = coordinate()
@@ -170,7 +170,7 @@ def _point_coords_3d(
         longitudes = srs.longitudes()
         latitudes = srs.latitudes()
         elevations = srs.elevations()
-    return draw(st.tuples(latitudes, longitudes, elevations))
+    return draw(st.tuples(longitudes, latitudes, elevations))
 
 
 @st.composite
