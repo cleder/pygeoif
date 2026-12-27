@@ -4,6 +4,10 @@ Changelog
 1.7.0 (unreleased)
 --------------------
 
+- fix ``force_3d`` adding its z argument to existing z values instead of
+  preserving them.
+- fix ``force_2d`` and ``force_3d`` raising ``AttributeError`` for empty
+  geometries.
 - fix ``compare_coordinates`` raising ``OverflowError`` or ``ValueError`` instead
   of returning ``False`` for values which cannot be converted to ``float``, such as
   those in the ``__geo_interface__`` of another object compared with ``==``.
@@ -45,6 +49,9 @@ Changelog
 - skip empty geometries in ``FeatureCollection.bounds`` and return ``()``
   when all members are empty. Omit empty bounding boxes from feature and
   feature collection interfaces (#441).
+- fix Hypothesis strategies drawing latitude for x and longitude for y. Strategies
+  whose ``Srs`` has different x and y bounds, such as ``epsg4326``, now generate
+  different values (#444).
 
 
 1.6.0 (2025/10/01)

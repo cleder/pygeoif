@@ -38,8 +38,8 @@ for polygon in geometry.geoms:
 from pygeoif import Polygon, force_3d, orient
 
 single = from_wkt("POLYGON ((0 0, 4 0, 4 3, 0 3, 0 0))")
-single = orient(single ccw=True)
-single_3d = force_3d(single z=100)
+single = orient(single, ccw=True)
+single_3d = force_3d(single, z=100)
 
 print(single.exterior.is_ccw)
 print(single_3d.wkt)

@@ -27,7 +27,9 @@ Srs.latitudes() -> st.SearchStrategy[float]
 Srs.elevations() -> st.SearchStrategy[float]
 ```
 
-`Srs` constrains generated coordinates to a chosen coordinate range.
+`Srs` constrains generated coordinates in `(x, y, z)` order. The first bounds in
+`min_xyz` and `max_xyz` apply to longitude (x), the second to latitude (y), and
+the third to elevation (z) for 3D points.
 
 ### Composite Strategies
 
