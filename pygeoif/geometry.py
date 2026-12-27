@@ -732,18 +732,22 @@ class _MultiGeometry(_Geometry):
         """Return if collection is not empty and all its member are not empty."""
         return all(geom.is_empty for geom in self._geoms)
 
+    def _uses_default_bounds(self) -> bool:
+        """Only expand members if neither step of the bounds calculation changed."""
+        return (
+            type(self).bounds is _Geometry.bounds
+            and type(self)._get_bounds is _MultiGeometry._get_bounds  # noqa: SLF001
+        )
+
     @override
     def _get_bounds(self) -> Bounds:
         """Return the X-Y bounding box without descending recursively."""
         pending = list(self.geoms)
+        uses_default_bounds = _MultiGeometry._uses_default_bounds
         bounds = []
         while pending:
             geom = pending.pop()
-            if (
-                isinstance(geom, GeometryCollection)
-                and type(geom).bounds is GeometryCollection.bounds
-                and type(geom)._get_bounds is _MultiGeometry._get_bounds  # noqa: SLF001
-            ):
+            if isinstance(geom, GeometryCollection) and uses_default_bounds(geom):
                 pending.extend(geom.geoms)
             else:
                 bounds.append(geom.bounds)

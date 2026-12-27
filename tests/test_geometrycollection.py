@@ -15,10 +15,15 @@ if TYPE_CHECKING:
 
 
 def test_nested_collection_interface_override() -> None:
+    """Keep the extra box provided by a nested collection's own interface."""
+
     class WithBox(geometry.GeometryCollection):
+        """Export the point's box on the collection as well."""
+
         @property
         @override
         def __geo_interface__(self) -> "GeoCollectionInterface":
+            """Add the optional bounding box to the inherited interface."""
             result = super().__geo_interface__
             result["bbox"] = (1, 2, 1, 2)
             return result
@@ -29,10 +34,15 @@ def test_nested_collection_interface_override() -> None:
 
 
 def test_nested_collection_bounds_override() -> None:
+    """Use a nested collection's public bounds even if its members differ."""
+
     class WithBounds(geometry.GeometryCollection):
+        """Report a fixed point as the collection's extent."""
+
         @property
         @override
         def bounds(self) -> "Bounds":
+            """Return the origin."""
             return (0, 0, 0, 0)
 
     inner = WithBounds([geometry.Point(1, 1)])
@@ -41,9 +51,14 @@ def test_nested_collection_bounds_override() -> None:
 
 
 def test_nested_collection_bounds_calculation_override() -> None:
+    """The inherited bounds property must still call a custom calculation."""
+
     class WithBounds(geometry.GeometryCollection):
+        """Customize the calculation behind the inherited property."""
+
         @override
         def _get_bounds(self) -> "Bounds":
+            """Return the origin."""
             return (0, 0, 0, 0)
 
     inner = WithBounds([geometry.Point(1, 1)])
@@ -51,8 +66,10 @@ def test_nested_collection_bounds_calculation_override() -> None:
 
 
 def test_deep_subclass_with_inherited_traversal() -> None:
+    """An unmodified subclass must still support deeply nested collections."""
+
     class Collection(geometry.GeometryCollection):
-        pass
+        """Inherit both traversal methods."""
 
     nested = Collection([geometry.Point(1, 2)])
     for _ in range(sys.getrecursionlimit()):
