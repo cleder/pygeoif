@@ -1,9 +1,64 @@
 """Test Baseclass."""
 
+import sys
+from typing import TYPE_CHECKING
 from unittest import mock
+
+from typing_extensions import override
 
 from pygeoif import geometry
 from pygeoif.factories import from_wkt
+
+if TYPE_CHECKING:
+    from pygeoif.types import Bounds
+    from pygeoif.types import GeoCollectionInterface
+
+
+def test_nested_collection_interface_override() -> None:
+    class WithBox(geometry.GeometryCollection):
+        @property
+        @override
+        def __geo_interface__(self) -> "GeoCollectionInterface":
+            result = super().__geo_interface__
+            result["bbox"] = (1, 2, 1, 2)
+            return result
+
+    inner = WithBox([geometry.Point(1, 2)])
+    outer = geometry.GeometryCollection([inner])
+    assert outer.__geo_interface__["geometries"] == (inner.__geo_interface__,)
+
+
+def test_nested_collection_bounds_override() -> None:
+    class WithBounds(geometry.GeometryCollection):
+        @property
+        @override
+        def bounds(self) -> "Bounds":
+            return (0, 0, 0, 0)
+
+    inner = WithBounds([geometry.Point(1, 1)])
+    outer = geometry.GeometryCollection([inner, geometry.Point(5, 5)])
+    assert outer.bounds == (0, 0, 5, 5)
+
+
+def test_nested_collection_bounds_calculation_override() -> None:
+    class WithBounds(geometry.GeometryCollection):
+        @override
+        def _get_bounds(self) -> "Bounds":
+            return (0, 0, 0, 0)
+
+    inner = WithBounds([geometry.Point(1, 1)])
+    assert geometry.GeometryCollection([inner]).bounds == (0, 0, 0, 0)
+
+
+def test_deep_subclass_with_inherited_traversal() -> None:
+    class Collection(geometry.GeometryCollection):
+        pass
+
+    nested = Collection([geometry.Point(1, 2)])
+    for _ in range(sys.getrecursionlimit()):
+        nested = Collection([nested])
+    assert nested.bounds == (1, 2, 1, 2)
+    assert len(nested.__geo_interface__["geometries"]) == 1
 
 
 def test_geo_interface() -> None:

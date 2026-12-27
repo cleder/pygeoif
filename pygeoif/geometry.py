@@ -739,7 +739,11 @@ class _MultiGeometry(_Geometry):
         bounds = []
         while pending:
             geom = pending.pop()
-            if isinstance(geom, GeometryCollection):
+            if (
+                isinstance(geom, GeometryCollection)
+                and type(geom).bounds is GeometryCollection.bounds
+                and type(geom)._get_bounds is _MultiGeometry._get_bounds  # noqa: SLF001
+            ):
                 pending.extend(geom.geoms)
             else:
                 bounds.append(geom.bounds)
@@ -1169,11 +1173,15 @@ class GeometryCollection(_MultiGeometry):
         pending: list[tuple[GeometryCollection, GeoCollectionInterface]] = [
             (self, result),
         ]
+        default_interface = GeometryCollection.__geo_interface__
         while pending:
             collection, interface = pending.pop()
             members: list[GeoInterface | GeoCollectionInterface] = []
             for geom in collection.geoms:
-                if isinstance(geom, GeometryCollection):
+                if (
+                    isinstance(geom, GeometryCollection)
+                    and type(geom).__geo_interface__ is default_interface
+                ):
                     child: GeoCollectionInterface = {
                         "type": "GeometryCollection",
                         "geometries": (),
