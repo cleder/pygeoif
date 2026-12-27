@@ -1,5 +1,4 @@
-Contributors
-=============
+# Contributors
 
 - Ian Lee <IanLee1521@gmail.com>
 - Zac Miller (jzmiller1)

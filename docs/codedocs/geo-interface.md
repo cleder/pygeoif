@@ -3,9 +3,12 @@ title: "Geo Interface"
 description: "Understand how pygeoif uses the __geo_interface__ protocol for interoperability with GeoJSON-like tools and libraries."
 ---
 
-The `__geo_interface__` protocol is the interoperability contract at the center of `pygeoif`. Every geometry class, `Feature`, and `FeatureCollection` exposes a GeoJSON-like mapping through a `.__geo_interface__` property. The protocol exists so objects from unrelated libraries can exchange geometry data without sharing the same class hierarchy, database client, or serialization format.
+The `__geo_interface__` protocol is the interoperability contract at the center of `pygeoif`.
+Every geometry class, `Feature`, and `FeatureCollection` exposes a GeoJSON-like mapping through a `.__geo_interface__` property.
+The protocol exists so objects from unrelated libraries can exchange geometry data without sharing the same class hierarchy, database client, or serialization format.
 
-Inside `pygeoif`, this concept ties everything together. `mapping()` returns the raw protocol mapping from any compatible object, `shape()` turns a mapping or any `__geo_interface__` object back into a new `pygeoif` geometry, and equality helpers in `pygeoif/functions.py` compare protocol representations rather than relying on identity.
+Inside `pygeoif`, this concept ties everything together.
+`mapping()` returns the raw protocol mapping from any compatible object, `shape()` turns a mapping or any `__geo_interface__` object back into a new `pygeoif` geometry, and equality helpers in `pygeoif/functions.py` compare protocol representations rather than relying on identity.
 
 ```mermaid
 sequenceDiagram
@@ -20,9 +23,14 @@ sequenceDiagram
 
 ## How It Works Internally
 
-The base implementation in `_Geometry.__geo_interface__` returns a mapping with `type`, `bbox`, and a placeholder `coordinates` field. Each concrete class fills in the actual coordinates. `Point.__geo_interface__` writes a single point tuple, `LineString.__geo_interface__` writes a tuple of coordinate tuples, and `Polygon.__geo_interface__` writes the exterior ring followed by any interior rings. `GeometryCollection` is special: its override returns `type: "GeometryCollection"` and a `geometries` sequence instead of `coordinates`.
+The base implementation in `_Geometry.__geo_interface__` returns a mapping with `type`, `bbox`, and a placeholder `coordinates` field.
+Each concrete class fills in the actual coordinates.
+`Point.__geo_interface__` writes a single point tuple, `LineString.__geo_interface__` writes a tuple of coordinate tuples, and `Polygon.__geo_interface__` writes the exterior ring followed by any interior rings.
+`GeometryCollection` is special: its override returns `type: "GeometryCollection"` and a `geometries` sequence instead of `coordinates`.
 
-`Feature.__geo_interface__` in `pygeoif/feature.py` embeds the wrapped geometry’s protocol output and adds `properties`, `bbox`, and optional `id`. `FeatureCollection.__geo_interface__` then aggregates many features. On the reverse path, `shape()` in `pygeoif/factories.py` switches on the incoming `type` field, dispatches to the correct class `_from_dict()` constructor, and recursively rebuilds geometry collections.
+`Feature.__geo_interface__` in `pygeoif/feature.py` embeds the wrapped geometry’s protocol output and adds `properties`, `bbox`, and optional `id`.
+`FeatureCollection.__geo_interface__` then aggregates many features.
+On the reverse path, `shape()` in `pygeoif/factories.py` switches on the incoming `type` field, dispatches to the correct class `_from_dict()` constructor, and recursively rebuilds geometry collections.
 
 ## Basic Usage
 
@@ -59,7 +67,9 @@ print(polygon.wkt)
 print(polygon.bounds)
 ```
 
-<Callout type="warn">Empty geometries do not produce a usable `__geo_interface__`. `_Geometry.__geo_interface__` raises `AttributeError("Empty Geometry")` when `is_empty` is true, so code that serializes arbitrary inputs should check truthiness or `is_empty` first. Also remember that `shape()` only supports the geometry types implemented in `pygeoif`; unknown `type` values raise `NotImplementedError`.</Callout>
+<Callout type="warn">Empty geometries do not produce a usable `__geo_interface__`.
+`_Geometry.__geo_interface__` raises `AttributeError("Empty Geometry")` when `is_empty` is true, so code that serializes arbitrary inputs should check truthiness or `is_empty` first.
+Also remember that `shape()` only supports the geometry types implemented in `pygeoif`; unknown `type` values raise `NotImplementedError`.</Callout>
 
 <Accordions>
 <Accordion title="Why pygeoif returns tuples instead of mutable GeoJSON lists">

@@ -3,7 +3,8 @@ title: "LinearRing"
 description: "Reference for pygeoif.LinearRing, the self-closing ring used by polygons."
 ---
 
-`LinearRing` inherits from `LineString` and represents a closed ring. It is implemented in `pygeoif/geometry.py` and exported as `pygeoif.LinearRing`.
+`LinearRing` inherits from `LineString` and represents a closed ring.
+It is implemented in `pygeoif/geometry.py` and exported as `pygeoif.LinearRing`.
 
 ## Signature
 
@@ -29,7 +30,8 @@ LinearRing(coordinates: LineType) -> None
 
 ## Internal Behavior
 
-`LinearRing.__init__` first delegates to `LineString`, then appends the first point again if the line is not already closed. The `centroid` property uses `centroid()` and `signed_area()` from `pygeoif/functions.py`; it only works for 2D data and raises `DimensionError` for 3D rings.
+`LinearRing.__init__` first delegates to `LineString`, then appends the first point again if the line is not already closed.
+The `centroid` property uses `centroid()` and `signed_area()` from `pygeoif/functions.py`; it only works for 2D data and raises `DimensionError` for 3D rings.
 
 ## Examples
 
@@ -63,7 +65,9 @@ print(center.__geo_interface__)
 
 ## When To Use It
 
-Use `LinearRing` directly when you care about winding, centroid calculation, or reusable ring objects. In many applications you will meet it indirectly through `Polygon.exterior` and `Polygon.interiors`, but constructing rings yourself can still be useful when you normalize polygon input before building the polygon. Because the class inherits most behavior from `LineString`, it stays lightweight while still giving you ring-specific semantics.
+Use `LinearRing` directly when you care about winding, centroid calculation, or reusable ring objects.
+In many applications you will meet it indirectly through `Polygon.exterior` and `Polygon.interiors`, but constructing rings yourself can still be useful when you normalize polygon input before building the polygon.
+Because the class inherits most behavior from `LineString`, it stays lightweight while still giving you ring-specific semantics.
 
 ## Related API
 

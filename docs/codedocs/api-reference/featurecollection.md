@@ -3,7 +3,8 @@ title: "FeatureCollection"
 description: "Reference for pygeoif.FeatureCollection, the ordered collection of Feature objects."
 ---
 
-`FeatureCollection` groups multiple `Feature` objects and serializes them as a GeoJSON-style feature collection. It is implemented in `pygeoif/feature.py` and exported as `pygeoif.FeatureCollection`.
+`FeatureCollection` groups multiple `Feature` objects and serializes them as a GeoJSON-style feature collection.
+It is implemented in `pygeoif/feature.py` and exported as `pygeoif.FeatureCollection`.
 
 ## Signature
 
@@ -70,7 +71,9 @@ print(collection.__geo_interface__)
 
 ## Source Behavior
 
-`FeatureCollection.bounds` in `pygeoif/feature.py` returns `()` when the collection has no features. Otherwise, it aggregates bounds by zipping the `(minx, miny, maxx, maxy)` tuples from every member geometry and then taking the min or max of each column. This aggregation assumes that the member geometries have meaningful bounds.
+`FeatureCollection.bounds` in `pygeoif/feature.py` returns `()` when the collection has no features.
+Otherwise, it aggregates bounds by zipping the `(minx, miny, maxx, maxy)` tuples from every member geometry and then taking the min or max of each column.
+This aggregation assumes that the member geometries have meaningful bounds.
 
 ## Related API
 

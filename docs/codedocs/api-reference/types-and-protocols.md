@@ -3,7 +3,8 @@ title: "Types And Protocols"
 description: "Reference for the public type aliases, TypedDict definitions, and protocols exported by pygeoif.types."
 ---
 
-`pygeoif.types` exports the shared type vocabulary used by the rest of the package. These are Python typing constructs rather than TypeScript types, but they are still part of the public API and useful when you annotate your own wrappers or protocol adapters.
+`pygeoif.types` exports the shared type vocabulary used by the rest of the package.
+These are Python typing constructs rather than TypeScript types, but they are still part of the public API and useful when you annotate your own wrappers or protocol adapters.
 
 Import path: `from pygeoif.types import ...`
 

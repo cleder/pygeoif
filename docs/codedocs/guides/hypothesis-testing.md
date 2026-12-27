@@ -3,7 +3,8 @@ title: "Hypothesis Testing"
 description: "Generate realistic random geometries with pygeoif.hypothesis.strategies for property-based tests."
 ---
 
-If your project already uses Hypothesis, `pygeoif` includes a purpose-built strategy module for generating geometry objects and coordinate sequences. This guide shows how to install the optional dependency set and use those strategies to test geometry-heavy code without hand-rolling data generators.
+If your project already uses Hypothesis, `pygeoif` includes a purpose-built strategy module for generating geometry objects and coordinate sequences.
+This guide shows how to install the optional dependency set and use those strategies to test geometry-heavy code without hand-rolling data generators.
 
 <Steps>
 <Step>
@@ -90,6 +91,8 @@ def test_round_trip_via_protocol(geom):
     assert restored == geom
 ```
 
-The strategy module mirrors the public geometry model closely, so your tests stay aligned with real library behavior. That is especially useful when you want to stress round-tripping, bounds, or shape conversion logic across many geometry shapes and dimensional combinations.
+The strategy module mirrors the public geometry model closely, so your tests stay aligned with real library behavior.
+That is especially useful when you want to stress round-tripping, bounds, or shape conversion logic across many geometry shapes and dimensional combinations.
 
-Because the strategies return real `pygeoif` objects, the same test can cover constructor behavior, protocol serialization, and conversion helpers in one place. That makes the optional Hypothesis integration more than a convenience module; it is a practical way to test the exact edge cases the library itself is built around.
+Because the strategies return real `pygeoif` objects, the same test can cover constructor behavior, protocol serialization, and conversion helpers in one place.
+That makes the optional Hypothesis integration more than a convenience module; it is a practical way to test the exact edge cases the library itself is built around.
