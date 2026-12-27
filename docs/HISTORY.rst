@@ -35,6 +35,9 @@ Changelog
 - ``MultiPolygon(..., unique=True)`` compares rings as they are built, so an unclosed
   and a closed ring with the same points are duplicates.
 - remove ``split_wkt_components`` from ``pygeoif.factories``.
+- fix Hypothesis strategies drawing latitude for x and longitude for y. Strategies
+  with a custom ``Srs`` now generate different values when the x and y bounds
+  differ (#444).
 
 
 1.6.0 (2025/10/01)
