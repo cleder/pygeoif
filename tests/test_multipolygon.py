@@ -263,6 +263,20 @@ def test_from_polygons_unique() -> None:
     assert polys == polys2
 
 
+def test_from_polygons_keeps_duplicates_by_default() -> None:
+    """
+    Keep every supplied Polygon unless unique=True is requested.
+
+    Otherwise users silently lose members of their MultiPolygon.
+    Source: docs/codedocs/api-reference/multipolygon.md
+    """
+    polygon = geometry.Polygon([(0, 0), (1, 0), (1, 1), (0, 0)])
+
+    polys = geometry.MultiPolygon.from_polygons(polygon, polygon)
+
+    assert len(polys) == 2
+
+
 def test_is_empty() -> None:
     polys = geometry.MultiPolygon([])
 

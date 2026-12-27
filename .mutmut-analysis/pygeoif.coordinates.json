@@ -1,0 +1,46 @@
+{
+  "module": "pygeoif.coordinates",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/coordinates.py": "68285cc9fe3a69980d6d8c0f23b2f02160df31ed"
+      },
+      "evidence": [
+        "pygeoif/coordinates.py:116",
+        "pygeoif/coordinates.py:117",
+        "pygeoif/coordinates.py:118"
+      ],
+      "function_hash": "fc70693062fb4f42796965db7ca3d725371e7b03400b2550f19e7e5302b83458",
+      "history": [],
+      "last_reason": "The default only applies when a Point-like object has no is_empty attribute. The result is used only as the right operand of `and` in an `if` condition, where None and False are both falsy. The point is kept in both cases, and the value is never returned, stored or compared.",
+      "mutant": "pygeoif.coordinates.x__normalised__mutmut_11",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "In _normalised, the getattr default for is_empty changes from False to None."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/coordinates.py": "68285cc9fe3a69980d6d8c0f23b2f02160df31ed"
+      },
+      "evidence": [
+        "pygeoif/coordinates.py:89"
+      ],
+      "function_hash": "757f96122435d51958bbbd223b3cd96f0503af90ca6122898ad5237e13dee71c",
+      "history": [],
+      "last_reason": "The getattr result is only used as the condition of an `if`. The default applies only when the object has no is_empty attribute, and None and False are both falsy, so the same branch runs for every input. The value is not stored, returned or compared.",
+      "mutant": "pygeoif.coordinates.x_point_values__mutmut_18",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "In point_values, the default of getattr(p, \"is_empty\", False) is changed to None."
+    }
+  ],
+  "version": 2
+}

@@ -1,6 +1,7 @@
 """Test the geometry factories."""
 
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -140,6 +141,24 @@ def test_force2d_collection() -> None:
     assert list(gc2d.geoms) == [geometry.Point(-1, 1), geometry.Point(-2, 2)]
 
 
+def test_force_dimensionality_empty_geometries() -> None:
+    empty_geometries = [
+        geometry.Point(None, None),
+        geometry.LineString(()),
+        geometry.LinearRing(()),
+        geometry.Polygon(()),
+        geometry.MultiPoint(()),
+        geometry.MultiLineString(()),
+        geometry.MultiPolygon(()),
+        geometry.GeometryCollection(()),
+    ]
+    for empty in empty_geometries:
+        for force in (factories.force_2d, factories.force_3d):
+            result = force(empty)
+            assert type(result) is type(empty)
+            assert result.is_empty
+
+
 def test_force_2d_nongeo() -> None:
     with pytest.raises(AttributeError):
         factories.force_2d((1, 2, 3))
@@ -169,6 +188,51 @@ def test_force_3d_point_with_z() -> None:
     assert p3d.y == 0
     assert p3d.z == 1
     assert p3d.has_z
+
+
+def test_force_3d_preserves_existing_z() -> None:
+    p = geometry.Point(0, 0, 5)
+    p3d = factories.force_3d(p, 1)
+    assert p3d == geometry.Point(0, 0, 5)
+
+    gc = geometry.GeometryCollection(
+        [geometry.Point(1, 2), geometry.Point(3, 4, 5)],
+    )
+    gc3d = factories.force_3d(gc, 1)
+    assert list(gc3d.geoms) == [
+        geometry.Point(1, 2, 1),
+        geometry.Point(3, 4, 5),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("interface", "expected"),
+    [
+        (
+            {"type": "Point", "coordinates": (1, 2, 3, 4)},
+            geometry.Point(1, 2, 3),
+        ),
+        (
+            {"type": "LineString", "coordinates": ((1, 2, 3, 4), (5, 6, 7, 8))},
+            geometry.LineString(((1, 2, 3), (5, 6, 7))),
+        ),
+    ],
+)
+def test_force_3d_drops_extra_dimensions(interface, expected) -> None:
+    context = SimpleNamespace(__geo_interface__=interface)
+
+    assert factories.force_3d(context) == expected
+
+
+def test_force_3d_empty_coordinates() -> None:
+    context = SimpleNamespace(
+        __geo_interface__={"type": "LineString", "coordinates": ()},
+    )
+
+    result = factories.force_3d(context)
+
+    assert isinstance(result, geometry.LineString)
+    assert result.is_empty
 
 
 def test_force_3d_point_noop() -> None:
@@ -301,7 +365,10 @@ class TestWKT:
         ],
     )
     def test_wkt_m_values_are_rejected(self, wkt) -> None:
-        with pytest.raises(factories.WKTParserError, match="M values"):
+        with pytest.raises(
+            factories.WKTParserError,
+            match=r": M values are not supported$",
+        ):
             factories.from_wkt(wkt)
 
     @pytest.mark.parametrize(

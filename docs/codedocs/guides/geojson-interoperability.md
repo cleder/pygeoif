@@ -77,8 +77,8 @@ incoming = {
     ),
 }
 
-geometry = orient(shape(incoming) ccw=True)
-feature = Feature(geometry properties={"source": "api"}, feature_id="parcel-7")
+geometry = orient(shape(incoming), ccw=True)
+feature = Feature(geometry, properties={"source": "api"}, feature_id="parcel-7")
 
 print(feature.__geo_interface__)
 print(mapping(geometry))

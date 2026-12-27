@@ -14,6 +14,7 @@ from pygeoif.functions import compare_coordinates
 from pygeoif.functions import compare_geo_interface
 from pygeoif.functions import convex_hull
 from pygeoif.functions import dedupe
+from pygeoif.functions import move_coordinate
 from pygeoif.functions import signed_area
 
 
@@ -75,6 +76,24 @@ def test_signed_area2() -> None:
 def test_centroid_line() -> None:
     a0 = [(0, 0), (1, 1), (0, 0)]
     assert centroid(a0) == ((math.nan, math.nan), 0)
+
+
+def test_centroid_single_point() -> None:
+    """A one-vertex line gives the caller a NaN centroid and zero area, not a crash."""
+    assert centroid([(1, 2)]) == ((math.nan, math.nan), 0)
+
+
+def test_centroid_far_from_origin_on_one_axis() -> None:
+    """
+    Rings with a large false easting or northing keep an accurate centroid.
+
+    Otherwise users of projected coordinate systems get silently wrong centres
+    (see docs/HISTORY.rst).
+    """
+    x = 100_000_000.1
+    ring = [(x, 0.0), (x + 1, 0.0), (x + 1, 1.0), (x, 1.0), (x, 0.0)]
+
+    assert centroid(ring) == ((x + 0.5, 0.5), 1.0)
 
 
 def test_signed_area_0_3d() -> None:
@@ -499,3 +518,55 @@ def test_compare_geo_interface_extra_empty_point() -> None:
 @pytest.mark.parametrize("geom_type", ["Point", "GeometryCollection"])
 def test_compare_geo_interface_missing_members(geom_type: str) -> None:
     assert not compare_geo_interface({"type": geom_type}, {"type": geom_type})
+
+
+def test_move_coordinate_adds_vector() -> None:
+    """
+    Geometries are moved in the direction of the vector, not the opposite way.
+
+    See the move_coordinate docstring in pygeoif/functions.py.
+    """
+    assert move_coordinate((1, 2), (3, 4)) == (4, 6)
+
+
+def test_move_coordinate_takes_the_dimensions_of_the_vector() -> None:
+    """A 2D coordinate moved by a 3D vector gets its z value from the vector."""
+    assert move_coordinate((1, 2), (10, 20, 30)) == (11, 22, 30)
+
+
+def test_signed_area_three_vertices() -> None:
+    """No business rule could be found for this behaviour."""
+    assert signed_area([(0, 0), (1, 0), (0, 1)]) == 0.5
+
+
+def test_compare_geo_interface_longer_collection_is_not_equal() -> None:
+    """An extra member must make collections differ, whatever it looks like."""
+    point = {"type": "Point", "coordinates": (0, 0)}
+    shorter = {"type": "GeometryCollection", "geometries": (point,)}
+    longer = {
+        "type": "GeometryCollection",
+        "geometries": (point, {"type": None, "coordinates": ()}),
+    }
+
+    assert not compare_geo_interface(longer, shorter)
+    assert not compare_geo_interface(shorter, longer)
+
+
+def test_signed_area_infinite_second_vertex() -> None:
+    """No business rule could be found for this behaviour."""
+    assert signed_area([(0, 0), (0, math.inf), (-1, 0), (1, 0)]) == math.inf
+
+
+@pytest.mark.parametrize("value", [10**400, Decimal("sNaN")])
+def test_compare_coordinates_unconvertible_value_is_not_equal(value) -> None:
+    """A value which cannot become a float must not make a comparison raise."""
+    assert not compare_coordinates((1, 2), (1, value))
+
+
+def test_hull_with_overflowing_coordinates_is_closed() -> None:
+    """No business rule could be found for this behaviour."""
+    pts = [(0, 0), (1e200, 2e200), (3e200, 3e200)]
+
+    hull = convex_hull(pts)
+
+    assert hull[0] == hull[-1]
