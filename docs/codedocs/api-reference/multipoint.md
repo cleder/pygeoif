@@ -55,7 +55,7 @@ Deduplicated creation:
 ```python
 from pygeoif import MultiPoint, Point
 
-points = MultiPoint.from_points(Point(0, 0), Point(0, 0), Point(1, 1) unique=True)
+points = MultiPoint.from_points(Point(0, 0), Point(0, 0), Point(1, 1), unique=True)
 print(len(points))
 print(points.__geo_interface__)
 ```

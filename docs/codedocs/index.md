@@ -25,7 +25,7 @@ parcel = Polygon(
 )
 
 feature = Feature(
-    orient(parcel ccw=True),
+    orient(parcel, ccw=True),
     properties={"name": "parcel-a"},
     feature_id="parcel-1",
 )
