@@ -63,7 +63,7 @@ The internal base class `_Geometry` in `pygeoif/geometry.py` overrides `__setatt
 
 ### Dimension handling through coercion helpers
 
-The project deliberately separates dimensional coercion from normal construction. Constructors enforce internally consistent point dimensions, while `force_2d()` and `force_3d()` in `pygeoif/factories.py` rebuild geometries by moving their `__geo_interface__` with `move_geo_interface()`. That means the rules for dropping or adding Z values are centralized, predictable, and reusable across every geometry type including `GeometryCollection`.
+The project deliberately separates dimensional coercion from normal construction. Constructors enforce internally consistent point dimensions, while `force_2d()` and `force_3d()` in `pygeoif/factories.py` rebuild geometries from their `__geo_interface__`: `force_2d()` with `move_geo_interface()`, and `force_3d()` with a helper which preserves existing Z values. That means the rules for dropping or adding Z values are centralized, predictable, and reusable across every geometry type including `GeometryCollection`.
 
 ## Configuration Surface
 
