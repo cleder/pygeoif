@@ -6,6 +6,10 @@
         {
           "name": "Lines of Code in a Single File",
           "weight": 0.0
+        },
+        {
+          "name": "Number of Functions in a Single Module",
+          "weight": 0.0
         }
       ]
     }
