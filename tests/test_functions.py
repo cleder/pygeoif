@@ -520,15 +520,6 @@ def test_compare_geo_interface_missing_members(geom_type: str) -> None:
     assert not compare_geo_interface({"type": geom_type}, {"type": geom_type})
 
 
-def test_hull_with_overflowing_orientation_is_closed() -> None:
-    """No business rule could be found for this behaviour."""
-    pts = [(0, 0), (1e200, 1e200), (2e200, 2e200)]
-
-    hull = convex_hull(pts)
-
-    assert hull[0] == hull[-1]
-
-
 def test_move_coordinate_adds_vector() -> None:
     """
     Geometries are moved in the direction of the vector, not the opposite way.
