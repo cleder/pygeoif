@@ -529,6 +529,11 @@ def test_move_coordinate_adds_vector() -> None:
     assert move_coordinate((1, 2), (3, 4)) == (4, 6)
 
 
+def test_move_coordinate_takes_the_dimensions_of_the_vector() -> None:
+    """A 2D coordinate moved by a 3D vector gets its z value from the vector."""
+    assert move_coordinate((1, 2), (10, 20, 30)) == (11, 22, 30)
+
+
 def test_signed_area_three_vertices() -> None:
     """No business rule could be found for this behaviour."""
     assert signed_area([(0, 0), (1, 0), (0, 1)]) == 0.5
