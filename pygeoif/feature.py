@@ -40,13 +40,11 @@ def feature_geo_interface_equals(
     other_interface: GeoFeatureInterface,
 ) -> bool:
     """Check if my interface is the same as the other interface."""
-    my_geometry = cast(
-        "GeoInterface | GeoCollectionInterface | None",
-        my_interface.get("geometry"),
+    my_geometry: GeoInterface | GeoCollectionInterface | None = my_interface.get(
+        "geometry",
     )
-    other_geometry = cast(
-        "GeoInterface | GeoCollectionInterface | None",
-        other_interface.get("geometry"),
+    other_geometry: GeoInterface | GeoCollectionInterface | None = other_interface.get(
+        "geometry",
     )
     if my_geometry is None or other_geometry is None:
         return False
@@ -191,7 +189,10 @@ class FeatureCollection:
             return len(self) == len(other) and all(
                 mine == theirs for mine, theirs in zip(self, other, strict=True)
             )
-        interface = getattr(other, "__geo_interface__", None)
+        return self._equals_geo_interface(getattr(other, "__geo_interface__", None))
+
+    def _equals_geo_interface(self, interface: object) -> bool:
+        """Compare the collection with an external geo interface."""
         if (
             not isinstance(interface, Mapping)
             or interface.get("type") != "FeatureCollection"
