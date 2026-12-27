@@ -120,6 +120,7 @@ pytest_add_cli_args_test_selection = [
     "tests/test_bounds.py",
     "tests/test_coordinate_intake.py",
     "tests/test_factories.py",
+    "tests/test_factories_contract.py",
     "tests/test_feature.py",
     "tests/test_functions.py",
     "tests/test_geometrycollection.py",

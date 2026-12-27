@@ -180,19 +180,6 @@ def test_force_3d_point_noop() -> None:
     assert p3d.has_z
 
 
-def test_force_3d_point_with_given_z() -> None:
-    """
-    Forcing a 2D point to 3D puts it at the given altitude, not its negation.
-
-    Rule source: pygeoif/factories.py (force_3d docstring).
-    """
-    p = geometry.Point(1, 2)
-
-    p3d = factories.force_3d(p, 5)
-
-    assert p3d == geometry.Point(1, 2, 5)
-
-
 def test_force_3d_nongeo() -> None:
     with pytest.raises(AttributeError):
         factories.force_3d((1, 2))
@@ -239,35 +226,6 @@ def test_orient_false() -> None:
     new_interiors = list(p1.interiors)
     assert new_interiors[0].coords == interiors[0][::-1]
     assert new_interiors[1].coords == interiors[1][::-1]
-
-
-def test_orient_keeps_zero_area_ring_order() -> None:
-    """
-    A degenerate ring has no winding, so orient() keeps the caller's vertex order.
-
-    Source: pygeoif/functions.py, signed_area (>= 0 is counter-clockwise).
-    """
-    collinear = ((0, 0), (1, 1), (2, 2), (0, 0))
-
-    oriented = factories.orient(geometry.Polygon(collinear), True)
-
-    assert oriented.exterior.coords == collinear
-
-
-def test_orient_default_is_counter_clockwise() -> None:
-    """
-    Orienting without a direction gives a CCW exterior and CW holes.
-
-    Reversing that default silently flips the winding of a user's geometries.
-    """
-    ext = [(0, 0), (0, 2), (2, 2), (2, 0), (0, 0)]
-    int_1 = [(0.5, 0.25), (1.5, 0.25), (1.5, 1.25), (0.5, 1.25), (0.5, 0.25)]
-    p = geometry.Polygon(ext, [int_1])
-
-    p1 = factories.orient(p)
-
-    assert list(p1.exterior.coords) == ext[::-1]
-    assert list(next(iter(p1.interiors)).coords) == int_1[::-1]
 
 
 def test_box() -> None:
@@ -751,126 +709,6 @@ class TestWKT:
         with pytest.raises(factories.WKTParserError):
             factories.from_wkt(tin)
 
-    def test_wkt_wrong_number_of_elements_names_the_type(self) -> None:
-        """
-        A user whose WKT has the wrong number of elements is told so.
-
-        The geometry type is named, so that they can correct the input.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match="Wrong number of elements for POINT",
-        ):
-            factories.from_wkt("POINT (1 2, 3 4)")
-
-    def test_wkt_error_names_the_bad_coordinate(self) -> None:
-        """
-        A rejected coordinate is named in the error.
-
-        Without the offending word the caller cannot find and fix it in their input.
-        """
-        with pytest.raises(factories.WKTParserError, match=r"Not a number: NAN$"):
-            factories.from_wkt("POINT (nan 1)")
-
-    def test_wkt_without_type_tag_names_the_reason(self) -> None:
-        """
-        A user whose WKT lacks a geometry type or parentheses is told why.
-
-        They must not be given "None" as the reason for the rejection.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Expected a geometry type followed by parentheses$",
-        ):
-            factories.from_wkt("(1 2)")
-
-    def test_wkt_multipolygon_member_without_parentheses_message(self) -> None:
-        """
-        A user with a malformed MULTIPOLYGON is told what is wrong.
-
-        A polygon is missing its parentheses; knowing that lets them fix the WKT.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Expected a polygon in parentheses$",
-        ):
-            factories.from_wkt("MULTIPOLYGON (((0 0, 1 1, 1 0)), 2 2)")
-
-    def test_wkt_surplus_closing_parenthesis_is_reported(self) -> None:
-        """
-        A surplus closing parenthesis is reported as unbalanced parentheses.
-
-        Any other reason would send the user looking for the wrong mistake.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Unbalanced parentheses$",
-        ):
-            factories.from_wkt("POINT (1 2))")
-
-    def test_wkt_unclosed_parenthesis_is_reported(self) -> None:
-        """
-        A user with truncated WKT is told that the parentheses are unbalanced.
-
-        Without that reason they cannot tell the input was cut short.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Unbalanced parentheses$",
-        ):
-            factories.from_wkt("POINT (1 2")
-
-    def test_wkt_z_error_message(self) -> None:
-        """No business rule could be found for this behaviour."""
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Z requires three coordinates for every point$",
-        ):
-            factories.from_wkt("POINT Z (1 2)")
-
-    @pytest.mark.parametrize("wkt", ["POINT (1)", "POINT (1 2 3 4)"])
-    def test_wkt_point_coordinate_count_message(self, wkt: str) -> None:
-        """No business rule could be found for this behaviour."""
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": A point needs two or three coordinates$",
-        ):
-            factories.from_wkt(wkt)
-
-    def test_wkt_ring_without_parentheses_message(self) -> None:
-        """
-        A user whose WKT ring lacks its parentheses is told what is wrong.
-
-        Knowing that a list of points was expected lets them fix the input.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Expected a list of points in parentheses$",
-        ):
-            factories.from_wkt("POLYGON (1 2)")
-
-    def test_wkt_with_two_geometries_names_the_reason(self) -> None:
-        """
-        A user whose WKT holds more than one geometry is told why.
-
-        They must not be given "None" as the reason for the rejection.
-        """
-        with pytest.raises(
-            factories.WKTParserError,
-            match=r": Expected a single geometry$",
-        ):
-            factories.from_wkt("POINT (1 1), POINT (2 2)")
-
-    def test_wkt_srid_prefix_is_ignored(self) -> None:
-        """
-        Users loading SRID-prefixed (EWKT) data get the geometry, not a parse error.
-
-        Source: docs/codedocs/factories-and-conversion.md.
-        """
-        point = factories.from_wkt("SRID=4326;POINT (1 2)")
-
-        assert point == geometry.Point(1, 2)
-
 
 class TestAsShape:
     def test_point(self) -> None:
@@ -959,32 +797,3 @@ class TestAsShape:
         f = geometry.MultiLineString([[[0.0, 0.0], [1.0, 2.0]]])
         s = factories.shape(f.__geo_interface__)
         assert f.__geo_interface__ == s.__geo_interface__
-
-    def test_empty_dict_message(self) -> None:
-        """
-        A caller passing shape() something with no geometry is told why.
-
-        The object is reported as not implementing __geo_interface__.
-        """
-        with pytest.raises(
-            TypeError,
-            match=r"^Object does not implement __geo_interface__$",
-        ):
-            factories.shape({})
-
-    def test_notimplemented_interface_names_type(self) -> None:
-        """A caller passing an unsupported geometry type is told which one it is."""
-        with pytest.raises(NotImplementedError, match="Tin is not implemented"):
-            factories.shape({"type": "Tin", "coordinates": []})
-
-
-def test_orient_reverses_ring_with_smallest_representable_area() -> None:
-    """No business rule could be found for this behaviour."""
-    clockwise = ((0, 0), (0, 1), (1e-323, 0), (0, 0))
-    counter_clockwise = clockwise[::-1]
-
-    ccw = factories.orient(geometry.Polygon(clockwise), True)
-    cw = factories.orient(geometry.Polygon(counter_clockwise), False)
-
-    assert ccw.exterior.coords == counter_clockwise
-    assert cw.exterior.coords == clockwise

@@ -1,0 +1,13 @@
+{
+  "rule_sets": [
+    {
+      "matching_content_path": "scripts/**",
+      "rules": [
+        {
+          "name": "Lines of Code in a Single File",
+          "weight": 0.0
+        }
+      ]
+    }
+  ]
+}
