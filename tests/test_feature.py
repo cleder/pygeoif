@@ -17,6 +17,8 @@ from pygeoif import feature
 from pygeoif import geometry
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from pygeoif.types import GeoCollectionInterface
     from pygeoif.types import GeoFeatureInterface
 
@@ -400,6 +402,26 @@ def test_missing_geometry_interface_does_not_match() -> None:
     assert valid != invalid
     assert invalid != valid
     assert invalid != feature.Feature(invalid.geometry)
+
+
+@given(st.integers(-100, 100), st.integers(-100, 100))
+def test_array_like_bounds(x: int, y: int) -> None:
+    """Bounds can be iterable without supporting a scalar truth test."""
+
+    class ArrayBounds:
+        """Mimic the ambiguous truth value of a multi-element array."""
+
+        def __bool__(self) -> bool:
+            raise ValueError
+
+        def __iter__(self) -> "Iterator[int]":
+            return iter((x, y, x + 1, y + 1))
+
+    proxy = cast("geometry.Point", SimpleNamespace(bounds=ArrayBounds()))
+    member = feature.Feature(proxy)
+    point = feature.Feature(geometry.Point(x - 1, y - 1))
+    collection = feature.FeatureCollection([member, point])
+    assert collection.bounds == (x - 1, y - 1, x + 1, y + 1)
 
 
 @given(st.integers(-100, 100), st.integers(-100, 100))

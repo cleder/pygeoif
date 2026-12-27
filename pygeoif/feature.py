@@ -27,6 +27,7 @@ from collections.abc import Sequence
 from collections.abc import Sized
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import TypeGuard
 from typing import cast
 
 from pygeoif.functions import compare_geo_interface
@@ -90,6 +91,11 @@ def _geometries_equal(
     )
 
 
+def _is_plain_feature(value: object) -> TypeGuard["Feature"]:
+    """Exclude subclasses that may export additional properties."""
+    return type(value) is Feature
+
+
 class Feature:
     """
     Aggregates a geometry instance with associated user-defined properties.
@@ -127,12 +133,7 @@ class Feature:
 
     def __eq__(self, other: object) -> bool:
         """Compare features by id, properties and geometry."""
-        # A subclass may provide additional properties through its interface.
-        if (
-            isinstance(other, Feature)
-            and type(self).__geo_interface__ is Feature.__geo_interface__
-            and type(other).__geo_interface__ is Feature.__geo_interface__
-        ):
+        if _is_plain_feature(self) and _is_plain_feature(other):
             return (
                 self.id == other.id
                 and self.properties == other.properties
@@ -279,7 +280,7 @@ class FeatureCollection:
             box
             for feature in self
             if not _is_empty(feature.geometry)
-            and (box := feature.geometry.bounds)
+            and (box := tuple(feature.geometry.bounds))
             and not all(isinstance(value, float) and math.isnan(value) for value in box)
         ]
         if not bounds:

@@ -2,6 +2,7 @@
 
 import sys
 from typing import TYPE_CHECKING
+from typing import cast
 from unittest import mock
 
 from hypothesis import given
@@ -328,6 +329,45 @@ def test_is_empty() -> None:
     gc = geometry.GeometryCollection([])
 
     assert gc.is_empty
+
+
+@given(st.integers(1, 100), st.integers(1, 100))
+def test_truthy_empty_member(x: int, y: int) -> None:
+    """Keep truthy external members but skip empty ones in spatial results."""
+
+    class Empty:
+        """Report emptiness independently of truthiness."""
+
+        is_empty = True
+
+    member = cast("geometry.Point", Empty())
+    collection = geometry.GeometryCollection([member])
+    assert len(collection) == 1
+    assert collection.is_empty
+    assert collection.bounds == ()
+    assert collection.__geo_interface__["geometries"] == ()
+
+    point = geometry.Point(x, y)
+    mixed = geometry.GeometryCollection([member, point])
+    assert len(mixed) == 2
+    assert not mixed.is_empty
+    assert mixed.bounds == point.bounds
+    assert mixed.__geo_interface__["geometries"] == (point.__geo_interface__,)
+
+
+def test_truthy_empty_collection_subclass() -> None:
+    """A nested collection can override the default truth test."""
+
+    class Truthy(geometry.GeometryCollection):
+        """Remain truthy even when empty."""
+
+        @override
+        def __bool__(self) -> bool:
+            return True
+
+    collection = geometry.GeometryCollection([Truthy([])])
+    assert collection.is_empty
+    assert collection.bounds == ()
 
 
 def test_empty_wkt() -> None:

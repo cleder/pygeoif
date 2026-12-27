@@ -1142,8 +1142,17 @@ class GeometryCollection(_MultiGeometry):
     @property
     @override
     def is_empty(self) -> bool:
-        """The constructor already discarded all empty members."""
-        return len(self) == 0
+        """Check retained members without recursing into nested collections."""
+        for geom in self._geoms:
+            # Only the default truth test guarantees a retained child is nonempty.
+            if (
+                isinstance(geom, GeometryCollection)
+                and type(geom).__bool__ is _Geometry.__bool__
+            ):
+                return False
+            if not geom.is_empty:
+                return False
+        return True
 
     @override
     def __eq__(self, other: object) -> bool:

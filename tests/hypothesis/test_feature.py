@@ -54,8 +54,14 @@ def test_feature_equality_respects_exported_properties(
 ) -> None:
     """A subclass can add properties only when exporting a feature."""
 
-    class Plain(feature.Feature):
-        pass
+    class Dynamic(feature.Feature):
+        """Supply the feature interface at attribute lookup time."""
+
+        @override
+        def __getattribute__(self, name: str) -> object:
+            if name == "__geo_interface__":
+                return feature.Feature(point, {"label": value}).__geo_interface__
+            return super().__getattribute__(name)
 
     class Labelled(feature.Feature):
         """Expose a separate label in the exported properties."""
@@ -71,11 +77,13 @@ def test_feature_equality_respects_exported_properties(
 
     first, second = Labelled(point), Labelled(point)
     first.label, second.label = value, value + 1
-    equivalent = Plain(point, {"label": value})
+    equivalent = feature.Feature(point, {"label": value})
     assert first != second
     assert first != ReadOnlyGeoInterface(second)
     assert first == equivalent
     assert equivalent == first
+    assert Dynamic(point) == equivalent
+    assert Dynamic(point) != feature.Feature(point)
     assert feature.FeatureCollection([first]) != feature.FeatureCollection([second])
 
 
