@@ -135,10 +135,13 @@ def _exact_orientation(p: Point2D, q: Point2D, r: Point2D) -> int:
     return (exact > 0) - (exact < 0)
 
 
-def _fits_float(point: Point2D) -> bool:
+def _fits_float(*points: Point2D) -> bool:
     """Check that mixed subtraction will not round an integer operand."""
-    x, y = point
-    return float(x) == x and float(y) == y
+    for point in points:
+        for value in point:
+            if float(value) != value:
+                return False
+    return True
 
 
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
@@ -156,12 +159,9 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
         left = (q[1] - p[1]) * (r[0] - q[0])
         right = (q[0] - p[0]) * (r[1] - q[1])
         turn = left - right
-        if not isinstance(turn, float) or (
-            not _needs_exact_orientation(left, right, turn)
-            and _fits_float(p)
-            and _fits_float(q)
-            and _fits_float(r)
-        ):
+        if not isinstance(turn, float):
+            return turn
+        if not _needs_exact_orientation(left, right, turn) and _fits_float(p, q, r):
             return turn
     except OverflowError:
         # A mixed int/float operation can exceed the float range.
