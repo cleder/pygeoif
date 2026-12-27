@@ -2,6 +2,7 @@
 
 ## 1.7.0 (unreleased)
 
+- fix `convex_hull` dropping vertices for coordinates of narrow float types such as `numpy.float32` (#464).
 - fix `force_3d` adding its z argument to existing z values instead of preserving them.
 - fix `force_2d` and `force_3d` raising `AttributeError` for empty geometries.
 - fix `compare_coordinates` raising `OverflowError` or `ValueError` instead of returning `False` for values which cannot be converted to `float`, such as those in the `__geo_interface__` of another object compared with `==`.
