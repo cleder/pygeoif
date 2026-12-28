@@ -273,6 +273,62 @@ def test_hull_when_products_round_to_the_same_value(exponent: int) -> None:
         assert pygeoif.functions.convex_hull([a, b, c]) == (a, b, c, a)
 
 
+@given(z=st.integers())
+@example(z=1)
+def test_hull_preserves_z_on_collinear_points(z: int) -> None:
+    a, b, c = (0, 0.0, z), (1, 1.0, z + 1), (2, 2.0, z + 2)
+
+    assert convex_hull([a, b, c]) == [a, c]
+
+
+@given(exponent=st.integers(-1074, -540))
+def test_hull_ignores_nan_z_when_xy_products_underflow(exponent: int) -> None:
+    scale = 2.0**exponent
+    a, b, c = (0, 0, math.nan), (scale, 0, 1), (0, scale, 2)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+@given(side=st.integers(1, 100))
+def test_hull_with_scalars_without_an_integer_ratio(side: int) -> None:
+    class Scalar(NamedTuple):
+        value: int
+
+        def __float__(self) -> float:
+            return float(self.value)
+
+        def __sub__(self, other: "Scalar") -> float:
+            return float(self) - float(other)
+
+    zero, length = Scalar(0), Scalar(side)
+    a, b, c = (zero, zero), (length, zero), (zero, length)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+@given(exponent=st.integers(309, 450))
+@example(exponent=400)
+def test_hull_with_large_fraction_and_infinity(exponent: int) -> None:
+    offset = Fraction(10**exponent)
+    a, b, c = (offset, 0), (offset + 1, 1), (offset + 2, math.inf)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+@given(exponent=st.sampled_from([600_000, -999_999]))
+def test_hull_at_extreme_decimal_scales(exponent: int) -> None:
+    """Keep the triangle without expanding its scale into a million-digit ratio."""
+
+    class CompactDecimal(Decimal):
+        def as_integer_ratio(self) -> tuple[int, int]:  # pragma: no cover
+            raise AssertionError
+
+    scale = CompactDecimal(f"1e{exponent}")
+    a, b, c = (0, 0), (scale, 0), (0, scale)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
 @given(k=st.integers(1, 127))
 def test_hull_preserves_a_rational_vertex_above_a_binary_fraction(k: int) -> None:
     """An odd denominator cannot divide a power of two."""

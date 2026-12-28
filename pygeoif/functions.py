@@ -19,7 +19,11 @@
 
 import math
 from collections.abc import Iterable
+from decimal import MAX_EMAX
+from decimal import MIN_EMIN
 from decimal import Decimal
+from decimal import DecimalException
+from decimal import localcontext
 from itertools import groupby
 from itertools import zip_longest
 from numbers import Rational
@@ -140,31 +144,47 @@ def _integer_coordinates(*values: float) -> tuple[int, ...]:
     return tuple(n * (scale // d) for n, d in ratios)
 
 
-def _same_coordinate(a: float, b: float, c: float) -> bool:
+def _is_constant_axis(a: float, b: float, c: float) -> bool:
     """Check for a constant axis using only exact native comparisons."""
     # Other scalars may compare equal after a lossy conversion to float.
     return all(type(v) in (float, int) for v in (a, b, c)) and a == b == c
 
 
-def _exact_orientation(p: Point2D, q: Point2D, r: Point2D) -> int:
-    """Compute the sign with integers, since even subtraction can overflow."""
-    if _same_coordinate(p[0], q[0], r[0]) or _same_coordinate(p[1], q[1], r[1]):
+def _decimal_orientation(values: tuple[float, ...]) -> int:
+    """Keep decimal exponents compact, even for very large or small triangles."""
+    coords = tuple(Decimal(v) for v in values)
+    # Expand the determinant to avoid rounding coordinate differences. Allow
+    # room for two full coefficients per product, then cancel large terms first.
+    precision = 2 * max(len(v.as_tuple().digits) for v in coords) + 2
+    with localcontext(prec=precision, Emin=MIN_EMIN, Emax=MAX_EMAX):
+        px, py, qx, qy, rx, ry = coords
+        terms = (qy * rx, py * qx, px * ry, -py * rx, -qx * ry, -px * qy)
+        total = sum(sorted(terms, key=Decimal.copy_abs, reverse=True))
+    return (total > 0) - (total < 0)
+
+
+def _exact_orientation(values: tuple[float, ...]) -> int:
+    """Recompute the sign from the original values when subtraction can overflow."""
+    if _is_constant_axis(*values[::2]) or _is_constant_axis(*values[1::2]):
         return 0
-    px, py, qx, qy, rx, ry = _integer_coordinates(*p, *q, *r)
+    if any(isinstance(v, Decimal) for v in values):
+        return _decimal_orientation(values)
+    px, py, qx, qy, rx, ry = _integer_coordinates(*values)
     exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
     return (exact > 0) - (exact < 0)
 
 
-def _exact_as_float(*points: Point2D) -> bool:
+def _safe_as_float(values: tuple[float, ...]) -> bool:
     """
     Check whether all coordinates are exactly representable native numbers.
 
     Conversion can raise OverflowError for integers outside the float range.
     """
-    for point in points:
-        for value in point:
-            if type(value) not in (float, int) or float(value) != value:
-                return False
+    for value in values:
+        if type(value) is not float and (
+            type(value) is not int or float(value) != value
+        ):
+            return False
     return True
 
 
@@ -172,7 +192,7 @@ def _finite_coordinate(value: float | Decimal) -> bool:
     """Avoid converting a finite Decimal or large integer to float."""
     if isinstance(value, Decimal):
         return value.is_finite()
-    return isinstance(value, int) or math.isfinite(value)
+    return isinstance(value, Rational) or math.isfinite(value)
 
 
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
@@ -188,20 +208,25 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     positive if clockwise
 
     """
+    # Direct callers may supply a third coordinate. Orientation uses x and y only.
+    values = (p[0], p[1], q[0], q[1], r[0], r[1])
     try:
         left = (q[1] - p[1]) * (r[0] - q[0])
         right = (q[0] - p[0]) * (r[1] - q[1])
         turn = left - right
         if isinstance(turn, int):
             return turn
-        if not _needs_exact_orientation(left, right, turn) and _exact_as_float(p, q, r):
+        if not _needs_exact_orientation(left, right, turn) and _safe_as_float(values):
             return turn
-        if not all(_finite_coordinate(v) for v in (*p, *q, *r)):
-            return turn
-    except OverflowError:
-        # A mixed operation or a conversion can exceed the float range.
-        pass
-    return _exact_orientation(p, q, r)
+    except (OverflowError, DecimalException):
+        turn = math.nan
+    if not all(_finite_coordinate(v) for v in values):
+        return turn
+    try:
+        return _exact_orientation(values)
+    except TypeError:
+        # A custom scalar may support arithmetic but no exact conversion.
+        return turn
 
 
 def _widened(value: Any) -> float:  # noqa: ANN401
