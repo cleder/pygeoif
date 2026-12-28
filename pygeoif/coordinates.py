@@ -190,7 +190,8 @@ def _read_geometry(polygon: PolygonInputType) -> PolygonInputType:
     is_polygon = _is_geometry(polygon, "Polygon")
     # Check before polygon_rings() consumes a one-shot interiors iterator.
     one_shot_interiors = is_polygon and isinstance(
-        cast("Any", polygon).interiors, Iterator
+        cast("Any", polygon).interiors,
+        Iterator,
     )
     shell, holes = polygon_rings(polygon)
     hole_values = cast("Iterable[LineInputType]", holes or ())
