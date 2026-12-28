@@ -265,3 +265,17 @@ def test_unique_polygons_compare_the_built_polygons(polygons) -> None:
     assert [p.__geo_interface__["coordinates"] for p in unique.geoms] == [
         c for c in _without_repeats(built) if c
     ]
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False))
+def test_points_are_copied_without_unique(coords: LineType) -> None:
+    def reused():  # noqa: ANN202
+        point = array.array("d", [0.0, 0.0])
+        for x, y in coords:
+            point[0], point[1] = x, y
+            yield point
+
+    one_shot = [iter(point) for point in coords]
+
+    assert geometry.LineString(reused()).wkt == geometry.LineString(coords).wkt
+    assert geometry.LineString(one_shot).wkt == geometry.LineString(coords).wkt
