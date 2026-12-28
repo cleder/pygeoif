@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 (unreleased)
+
+- document updating the required status checks when Python versions change.
+
 ## 1.7.0 (2026/12/28)
 
 - `convex_hull` is faster for collinear and gridded points, which the fix for #453 had made slower (#473).
