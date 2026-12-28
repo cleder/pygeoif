@@ -19,11 +19,23 @@
 
 import math
 from collections.abc import Iterable
+from decimal import MAX_EMAX
+from decimal import MIN_EMIN
+from decimal import ROUND_HALF_EVEN
+from decimal import Context
+from decimal import Decimal
+from decimal import DecimalException
+from decimal import InvalidOperation
+from decimal import Overflow
+from decimal import localcontext
 from itertools import groupby
 from itertools import zip_longest
 from numbers import Rational
 from numbers import Real
+from operator import index
+from sys import float_info
 from typing import Any
+from typing import SupportsIndex
 from typing import cast
 
 from pygeoif.types import CoordinatesType
@@ -107,9 +119,114 @@ def dedupe(coords: LineType) -> LineType:
     return cast("LineType", tuple(coord for coord, _count in groupby(coords)))
 
 
+def _needs_exact_orientation(left: float, right: float, turn: float) -> bool:
+    """Check for overflow, underflow or cancellation of the two products."""
+    # The error bounds below only apply to native float precision.
+    if not isinstance(turn, float) or not math.isfinite(turn):
+        return True
+    # Each product includes two rounded differences and a multiplication.
+    return math.isclose(
+        left,
+        right,
+        rel_tol=4 * float_info.epsilon,
+        abs_tol=float_info.min,
+    )
+
+
+def _integer_ratio(value: float) -> tuple[int, int]:
+    """Include integer scalars that only implement the index protocol."""
+    try:
+        return value.as_integer_ratio()
+    except AttributeError:
+        return index(cast("SupportsIndex", value)), 1
+
+
+def _integer_coordinates(*values: float) -> tuple[int, ...]:
+    """Scale finite coordinates to a common denominator."""
+    ratios = [_integer_ratio(v) for v in values]
+    scale = math.lcm(*(d for _, d in ratios))
+    return tuple(n * (scale // d) for n, d in ratios)
+
+
+def _is_constant_axis(a: float, b: float, c: float) -> bool:
+    """Check for a constant axis using only exact native comparisons."""
+    # Other scalars may compare equal after a lossy conversion to float.
+    return all(type(v) in (float, int) for v in (a, b, c)) and a == b == c
+
+
+def _decimal_orientation(values: tuple[float, ...]) -> int:
+    """Keep decimal exponents compact, even for very large or small triangles."""
+    # This sign calculation can round small terms without triggering the
+    # caller's traps for inexact or rounded intermediate results.
+    context = Context(
+        rounding=ROUND_HALF_EVEN,
+        Emin=MIN_EMIN,
+        Emax=MAX_EMAX,
+        traps=[InvalidOperation, Overflow],
+    )
+    with localcontext(context) as ctx:
+        coords = tuple(Decimal(v) for v in values)
+        # Allow two full coefficients per product and cancel large terms first.
+        ctx.prec = 2 * max(len(v.as_tuple().digits) for v in coords) + 2
+        px, py, qx, qy, rx, ry = coords
+        terms = (qy * rx, py * qx, px * ry, -py * rx, -qx * ry, -px * qy)
+        total = sum(sorted(terms, key=Decimal.copy_abs, reverse=True))
+    return (total > 0) - (total < 0)
+
+
+def _exact_orientation(values: tuple[float, ...]) -> int:
+    """Recompute the sign from the original values when subtraction can overflow."""
+    if _is_constant_axis(*values[::2]) or _is_constant_axis(*values[1::2]):
+        return 0
+    if any(isinstance(v, Decimal) for v in values):
+        return _decimal_orientation(values)
+    px, py, qx, qy, rx, ry = _integer_coordinates(*values)
+    exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
+    return (exact > 0) - (exact < 0)
+
+
+def _safe_as_float(values: tuple[float, ...]) -> bool:
+    """
+    Check whether all coordinates are exactly representable native numbers.
+
+    Conversion can raise OverflowError for integers outside the float range.
+    """
+    for value in values:
+        if type(value) is float:
+            continue
+        if type(value) is not int or float(value) != value:
+            return False
+    return True
+
+
+def _finite_coordinate(value: float | Decimal) -> bool:
+    """Avoid converting a finite Decimal or large integer to float."""
+    if isinstance(value, Decimal):
+        return value.is_finite()
+    return isinstance(value, Rational) or math.isfinite(value)
+
+
+def _all_finite(values: tuple[float, ...]) -> bool:
+    """Check that no coordinate is infinite or NaN."""
+    return all(_finite_coordinate(v) for v in values)
+
+
+def _fallback_orientation(values: tuple[float, ...], turn: float) -> float:
+    """Use the exact sign if the values allow it, otherwise keep the rounded turn."""
+    try:
+        if not _all_finite(values):
+            return turn
+        return _exact_orientation(values)
+    except TypeError:
+        # A custom scalar may support arithmetic but no exact conversion.
+        return turn
+
+
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     """
     Calculate orientation of three points (p, q, r).
+
+    The exact fallback returns only the sign of the determinant.
 
     Returns
     -------
@@ -118,7 +235,25 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     positive if clockwise
 
     """
-    return (q[1] - p[1]) * (r[0] - q[0]) - (q[0] - p[0]) * (r[1] - q[1])
+    # Direct callers may supply a third coordinate. Orientation uses x and y only.
+    values = (p[0], p[1], q[0], q[1], r[0], r[1])
+    try:
+        left = (q[1] - p[1]) * (r[0] - q[0])
+        right = (q[0] - p[0]) * (r[1] - q[1])
+        turn = left - right
+        if isinstance(turn, int):
+            return turn
+        if not _needs_exact_orientation(left, right, turn) and _safe_as_float(values):
+            return turn
+    except OverflowError:
+        turn = math.nan
+    except DecimalException:
+        # Finite values are recomputed below. Otherwise there is no correct sign,
+        # so the caller gets the error.
+        if not _all_finite(values):
+            raise
+        turn = math.nan
+    return _fallback_orientation(values, turn)
 
 
 def _widened(value: Any) -> float:  # noqa: ANN401

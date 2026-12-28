@@ -5,6 +5,7 @@ import math
 import random
 from collections.abc import Sequence
 from decimal import Decimal
+from fractions import Fraction
 from typing import NoReturn
 
 import pytest
@@ -174,6 +175,89 @@ def test_signed_area_crescent_ish() -> None:
 
 def test_empty_hull() -> None:
     assert convex_hull([]) == []
+
+
+def test_hull_excludes_interior_points_when_products_overflow() -> None:
+    a, b, c = (0.0, 0.0), (4e200, 0.0), (2e200, 4e200)
+    points = [a, b, c, (2e200, 1e200), (1e200, 5e199)]
+
+    assert convex_hull(points) == (a, b, c, a)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e200, 10**400])
+def test_hull_of_collinear_points_at_different_scales(scale: float) -> None:
+    a, b, c = (0, 0), (scale, scale), (2 * scale, 2 * scale)
+
+    assert convex_hull([a, b, c]) == [a, c]
+
+
+def test_hull_with_non_binary_denominator() -> None:
+    a, b, c = (0.0, 0.0), (Fraction(1, 3), 1.0), (0.328125, 1.0)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_of_horizontal_points() -> None:
+    assert convex_hull([(0.0, 1.0), (1.0, 1.0), (2.0, 1.0)]) == [(0, 1), (2, 1)]
+
+
+def test_hull_when_coordinate_difference_overflows() -> None:
+    a, b, c = (-1e308, 0.0), (9e307, 1.0), (1e308, 1.0)
+
+    assert convex_hull([a, b, c]) == (a, c, b, a)
+
+
+@pytest.mark.parametrize("step", [10**200, 10**400])
+def test_hull_with_large_integer_coordinates_and_float_heights(step: int) -> None:
+    start = 10**400
+    a, b, c = (start, 0.0), (start + step, 1e200), (start + 2 * step, 0.0)
+
+    assert convex_hull([a, b, c]) == (a, c, b, a)
+
+
+@pytest.mark.parametrize("n", [2**57, -(2**57)])
+def test_hull_when_mixed_subtraction_loses_a_difference(n: int) -> None:
+    """Converting n - 2 to float before subtraction hides a turn."""
+    interior = (n, float(n))
+    a, b, c = (n - 15, n + 9), (n + 1, n - 2), (n + 13, n - 4)
+
+    assert convex_hull([interior, a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_rounded_products_are_equal() -> None:
+    """The products n**2 and (n-1)*(n+1) differ by one."""
+    n = 2.0**27
+    a, b, c = (0.0, 0.0), (n, n - 1), (2 * n + 1, 2 * n - 1)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_rounding_reverses_the_turn() -> None:
+    a = (-8.654397772862558e16, -8.654397772862557e16)
+    b = (-5894667662849737.0, -5894667662849733.0)
+    c = (8.382801452281154e16, 8.382801452281154e16)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_products_underflow_to_zero() -> None:
+    a, b, c = (0.0, 0.0), (1e-200, 0.0), (0.0, 1e-200)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_products_round_to_the_same_subnormal() -> None:
+    scale = 2.0**-538
+    a, b, c = (0.0, 0.0), (2 * scale, scale), (5 * scale, 3 * scale)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_with_an_infinite_coordinate() -> None:
+    """Keep the original behaviour for non-finite inputs."""
+    for infinity in (math.inf, Decimal("Infinity")):
+        a, b, c = (0, 0), (1, 1), (2, infinity)
+        assert convex_hull([a, b, c]) == (a, b, c, a)
 
 
 def test_point() -> None:

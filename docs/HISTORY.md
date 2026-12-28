@@ -17,6 +17,7 @@
 - fix `compare_geo_interface` reporting geometry collections of different length as equal when the extra member has the type `None` and no coordinates.
 - replace `mypy` with `pyrefly`, `ty`, and `zuban` for static type checking.
 - fix `centroid` and `signed_area` losing precision for coordinates far from the origin, which made `LinearRing.centroid` silently inaccurate or `None` for valid rings in projected coordinate systems with a large false easting/northing.
+- fix `convex_hull` returning incorrect vertices when the orientation calculation overflows, underflows or loses precision (#453).
 - fix WKT parsing for coordinates with a plus sign.
 - `from_wkt` raises `WKTParserError` for all invalid coordinate values, including the ones which raised `DimensionError`, `ValueError`, `OverflowError` or `IndexError` before.
 - `from_wkt` rejects text which it silently ignored before, such as anything between rings or after the closing parenthesis, and unbalanced parentheses.
