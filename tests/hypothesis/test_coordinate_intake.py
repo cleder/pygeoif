@@ -42,7 +42,9 @@ def test_tuples_and_lists_are_alike(coords: LineType, data: st.DataObject) -> No
 
 
 # the polygons strategy rejects many of its draws
-@settings(suppress_health_check=[HealthCheck.filter_too_much])
+@settings(
+    suppress_health_check=[HealthCheck.filter_too_much, HealthCheck.too_slow],
+)
 @given(st.lists(polygons(max_points=8, max_interiors=2, has_z=False), max_size=3))
 def test_multipolygon_from_polygons(members: list[geometry.Polygon]) -> None:
     expected = geometry.MultiPolygon.from_polygons(*members)
