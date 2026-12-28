@@ -1209,6 +1209,10 @@ class GeometryCollection(_MultiGeometry):
         ) -> GeoCollectionInterface:
             return {"type": "GeometryCollection", "geometries": tuple(parts)}
 
+        if type(self).geoms is not GeometryCollection.geoms:
+            # A subclass may deliberately expose empty members.
+            return collection([geom.__geo_interface__ for geom in self.geoms])
+
         return cast(
             "GeoCollectionInterface",
             self._fold(lambda geom: geom.__geo_interface__, collection),

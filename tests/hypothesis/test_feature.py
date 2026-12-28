@@ -21,6 +21,9 @@ from pygeoif.hypothesis.strategies import epsg4326
 from pygeoif.hypothesis.strategies import points
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from pygeoif.types import Bounds
     from pygeoif.types import GeoCollectionInterface
     from pygeoif.types import GeoFeatureCollectionInterface
 
@@ -82,6 +85,30 @@ def test_featurecollection_json_roundtrip(geometries: list[geometry.Point]) -> N
 
 class _SubCollection(geometry.GeometryCollection):
     pass
+
+
+@given(points(srs=epsg4326))
+def test_collection_exports_members_chosen_by_subclass(point: geometry.Point) -> None:
+    empty = geometry.GeometryCollection([])
+
+    class WithEmpty(geometry.GeometryCollection):
+        @property
+        def geoms(self) -> "Iterator[geometry.Point | geometry.GeometryCollection]":
+            yield point
+            yield empty
+
+        @property
+        def bounds(self) -> "Bounds | tuple[()]":
+            return point.bounds
+
+    group = WithEmpty([point])
+    expected = feature.Feature(point).__geo_interface__
+    expected["geometry"] = {
+        "type": "GeometryCollection",
+        "geometries": (point.__geo_interface__, empty.__geo_interface__),
+    }
+    assert group.__geo_interface__ == expected["geometry"]
+    assert feature.Feature(group) == SimpleNamespace(__geo_interface__=expected)
 
 
 @given(points(srs=epsg4326))

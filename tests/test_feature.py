@@ -20,7 +20,8 @@ def test_deep_collection_feature() -> None:
     point = geometry.Point(1, 2)
     nested = geometry.GeometryCollection([point])
     for _ in range(1, 5000):
-        nested = geometry.GeometryCollection([point, nested])
+        nested = geometry.GeometryCollection([nested, point])
+    assert not nested.is_empty
     first = feature.Feature(nested)
     second = feature.Feature(nested)
     assert feature.FeatureCollection([first]).bounds == point.bounds
