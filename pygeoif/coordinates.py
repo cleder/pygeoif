@@ -164,7 +164,7 @@ def _materialised(value: _T) -> _T:
 
 def unique_lines(lines: Sequence[LineInputType]) -> list[LineInputType]:
     """Remove duplicate lines, keeping the order of first appearance."""
-    return _unique_by([_materialised(line) for line in lines], _line_key)
+    return _unique_by((_materialised(line) for line in lines), _line_key)
 
 
 def polygon_rings(
