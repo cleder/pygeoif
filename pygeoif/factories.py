@@ -378,12 +378,12 @@ def _empty_geometry(
     return None
 
 
-def _point_2d(point: PointType) -> PointType:
+def _drop_z(point: PointType) -> PointType:
     x, y, *_ = point
     return (x, y)
 
 
-def _point_3d(point: PointType, z: float) -> PointType:
+def _add_z(point: PointType, z: float) -> PointType:
     x, y, *rest = point
     return (x, y, rest[0] if rest else z)
 
@@ -404,7 +404,7 @@ def force_2d(
     if (empty := _empty_geometry(context)) is not None:
         return empty
     geometry = mapping(context)
-    return shape(map_geo_interface(geometry, _point_2d))
+    return shape(map_geo_interface(geometry, _drop_z))
 
 
 def force_3d(
@@ -430,7 +430,7 @@ def force_3d(
     if (empty := _empty_geometry(context)) is not None:
         return empty
     geometry = mapping(context)
-    return shape(map_geo_interface(geometry, partial(_point_3d, z=z)))
+    return shape(map_geo_interface(geometry, partial(_add_z, z=z)))
 
 
 __all__ = [

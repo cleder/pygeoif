@@ -81,3 +81,37 @@ def test_force_2d_undoes_force_3d(x, y, z) -> None:
     result = factories.force_2d(factories.force_3d(point, z))
 
     assert result.coords == point.coords
+
+
+number_strategies = st.sampled_from(
+    [
+        st.integers(),
+        st.fractions(),
+        # few enough digits for Decimal arithmetic to be exact
+        st.decimals(min_value=-1000, max_value=1000, places=3),
+    ],
+)
+
+
+@given(st.data(), number_strategies)
+def test_move_nested_collection_there_and_back(data, numbers) -> None:
+    points = st.tuples(numbers, numbers)
+    x, y = data.draw(points)
+    line = data.draw(st.lists(points, min_size=2, max_size=5))
+    interface = {
+        "type": "GeometryCollection",
+        "geometries": (
+            {"type": "Point", "coordinates": (x, y)},
+            {
+                "type": "GeometryCollection",
+                "geometries": ({"type": "LineString", "coordinates": tuple(line)},),
+            },
+        ),
+    }
+    vector = data.draw(points)
+    back = (-vector[0], -vector[1])
+
+    moved = move_geo_interface(interface, vector)
+
+    assert move_geo_interface(moved, back) == interface
+    assert move_coordinates(move_coordinates(tuple(line), vector), back) == tuple(line)

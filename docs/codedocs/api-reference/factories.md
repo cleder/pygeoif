@@ -62,7 +62,7 @@ Returns the object's `__geo_interface__` mapping directly.
 force_2d(context: Union[GeoType, GeoCollectionType]) -> Union[Geometry, GeometryCollection]
 ```
 
-Drops Z values recursively by rebuilding the geometry from a moved protocol mapping.
+Drops Z values recursively by rebuilding the geometry from its protocol mapping, keeping only x and y of every point.
 Empty geometries stay empty.
 
 ### `force_3d`

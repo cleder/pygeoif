@@ -3,7 +3,9 @@
 ## 1.7.0 (unreleased)
 
 - fix `force_2d`, `force_3d` and `move_coordinates` raising `TypeError` for coordinates which are not `int` or `float`, such as `Decimal` or `Fraction`.
+  The values of the vector must still be of a type which can be added to the coordinates, so moving `Decimal` coordinates by `float` values raises `TypeError`.
 - `force_2d` keeps x and y as they are instead of adding zero to them, so that `-0.0` and high-precision values are unchanged.
+  A point with only one value, in the `__geo_interface__` of another object, raises `ValueError` instead of getting `0` as y.
 - fix `convex_hull` dropping vertices for coordinates of narrow float types such as `numpy.float32` (#464).
 - fix comparing features with a `GeometryCollection` raising `KeyError`, and `GeometryCollection` subclasses never being equal (#461).
 - fix `__geo_interface__` raising `AttributeError` for features with empty geometries.
