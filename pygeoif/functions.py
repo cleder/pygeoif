@@ -229,11 +229,17 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
             return turn
         if not _needs_exact_orientation(left, right, turn) and _safe_as_float(values):
             return turn
-    except (OverflowError, DecimalException):
+    except OverflowError:
         turn = math.nan
-    if not all(_finite_coordinate(v) for v in values):
-        return turn
+    except DecimalException:
+        # Finite values are recomputed below. Otherwise there is no correct sign,
+        # so the caller gets the error.
+        if not all(_finite_coordinate(v) for v in values):
+            raise
+        turn = math.nan
     try:
+        if not all(_finite_coordinate(v) for v in values):
+            return turn
         return _exact_orientation(values)
     except TypeError:
         # A custom scalar may support arithmetic but no exact conversion.

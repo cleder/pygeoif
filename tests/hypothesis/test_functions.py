@@ -7,6 +7,7 @@ import math
 import numbers
 from decimal import Decimal
 from decimal import Inexact
+from decimal import InvalidOperation
 from decimal import Rounded
 from decimal import localcontext
 from fractions import Fraction
@@ -14,6 +15,7 @@ from typing import NamedTuple
 from typing import cast
 
 import more_itertools
+import pytest
 from hypothesis import example
 from hypothesis import given
 from hypothesis import strategies as st
@@ -533,3 +535,51 @@ def test_convex_hull_keeps_values_a_float_cannot_hold(x: int, y: int) -> None:
     hull = convex_hull(cast("list[tuple[float, float]]", [point]))
 
     assert hull[0][0] is point[0]
+
+
+class _SubtractOnly:
+    """A coordinate type with arithmetic but no conversion to a number."""
+
+    def __init__(self, value: int) -> None:
+        self.value = value
+
+    def __sub__(self, other: "_SubtractOnly") -> float:
+        return float(self.value - other.value)
+
+    def __lt__(self, other: "_SubtractOnly") -> bool:
+        return self.value < other.value
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _SubtractOnly) and self.value == other.value
+
+    def __hash__(self) -> int:
+        return hash(self.value)
+
+
+@given(size=st.integers(min_value=1, max_value=2**20))
+def test_hull_with_scalars_without_any_conversion(size: int) -> None:
+    zero, side = _SubtractOnly(0), _SubtractOnly(size)
+    points = cast(
+        "list[pygeoif.types.Point2D]",
+        [(zero, zero), (side, zero), (zero, side)],
+    )
+
+    assert convex_hull(points) == (*points, points[0])
+
+
+@given(
+    heights=st.lists(st.integers(-1000, 1000), min_size=2, max_size=2, unique=True),
+    sign=st.sampled_from(["", "-"]),
+)
+def test_hull_with_two_infinite_decimals_raises(
+    heights: list[int],
+    sign: str,
+) -> None:
+    infinity = Decimal(f"{sign}Infinity")
+    points = cast(
+        "list[pygeoif.types.Point2D]",
+        [(0, 0), (infinity, heights[0]), (infinity, heights[1])],
+    )
+
+    with pytest.raises(InvalidOperation):
+        convex_hull(points)
