@@ -34,6 +34,7 @@ For geometry collections it recursively calls `shape()` on each member and then 
 
 `from_wkt()` is deliberately compact.
 It uppercases and trims the input and removes an `SRID` prefix.
+The prefix is only removed if no whitespace follows its semicolon, so `SRID=4326; POINT (1 2)` is rejected.
 It then splits the text into nested groups along its parentheses and builds the geometry from them with structural pattern matching.
 A `GEOMETRYCOLLECTION` is built from its member groups in the same way, so a comma inside a polygon ring never separates two members.
 Anything which does not match raises `WKTParserError`.
