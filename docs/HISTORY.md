@@ -2,8 +2,10 @@
 
 ## 1.7.0 (unreleased)
 
+- `MultiPoint`, `MultiLineString` and `MultiPolygon` no longer keep empty members, as `GeometryCollection` does not, so `len()` matches the number of `geoms`.
+  `len()` no longer counts empty members, so `unique=True` keeps none of them instead of one, the repr of a `MultiLineString` no longer shows them, and `has_z` of a collection with only empty members is `None` instead of `False`.
+  A `MultiPoint` of values which are not numbers, such as `[("a", "b")]`, raises `TypeError` when it is built instead of when its points are read.
 - `unique=True` compares the geometries as they are built, so it no longer keeps members which only differ before they are built, such as lines with a repeated or an empty point (#469) or a polygon with an empty hole.
-  All empty members count as equal, so only one of them is kept, which can change `len()`.
   Every member is built, so an invalid one raises even when it duplicates another.
 - fix lines and rings losing coordinates of points given as an `array.array` which is reused for every point, and accept points which can be read only once, such as generators, without `unique=True`.
   Consecutive equal points given as different types, such as an `array.array` and a tuple, are now merged in lines and rings.

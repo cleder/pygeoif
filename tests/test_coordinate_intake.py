@@ -7,6 +7,7 @@ Some of this is accidental, the tests record it so that it does not change unnot
 import array
 import math
 import typing
+from functools import partial
 from typing import NamedTuple
 
 import pytest
@@ -575,16 +576,22 @@ def test_unique_ignores_empty_holes() -> None:
     assert len(unique) == 1
 
 
+@pytest.mark.parametrize("unique", [False, True])
 @pytest.mark.parametrize(
     "build",
     [
-        lambda: geometry.MultiPoint([(None, None), (NAN, NAN)], unique=True),
-        lambda: geometry.MultiLineString([[], [(None, None)]], unique=True),
-        lambda: geometry.MultiPolygon([([],), ([], [RING])], unique=True),
+        partial(geometry.MultiPoint, [(None, None), (NAN, NAN)]),
+        partial(geometry.MultiLineString, [[], [(None, None)]]),
+        partial(geometry.MultiPolygon, [([],), ([], [RING])]),
     ],
 )
-def test_unique_keeps_one_of_the_empty_members(build) -> None:
-    assert len(build()) == 1
+def test_only_empty_members_make_an_empty_collection(build, unique) -> None:
+    multi = build(unique=unique)
+
+    assert len(multi) == 0
+    assert multi.is_empty
+    assert multi.has_z is None
+    assert repr(multi) == f"{multi.geom_type}(())"
 
 
 @pytest.mark.parametrize(

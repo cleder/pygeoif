@@ -37,7 +37,7 @@ GeometryCollection(
 |---|---|---|
 | `geoms` | `Iterator[Geometry \| GeometryCollection]` | Yields non-empty member geometries. |
 | `has_z` | `Optional[bool]` | True if any member geometry has Z values. |
-| `is_empty` | `bool` | True when every stored member is empty. |
+| `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation using `GEOMETRYCOLLECTION`. |
 | `__geo_interface__` | `GeoCollectionInterface` | GeoJSON-like mapping with a `geometries` array. |

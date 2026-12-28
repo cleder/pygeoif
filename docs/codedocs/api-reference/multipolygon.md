@@ -23,9 +23,9 @@ MultiPolygon(polygons: Sequence[PolygonType], unique: bool = False) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[Polygon]` | Yields non-empty polygons. |
+| `geoms` | `Iterator[Polygon]` | Yields the member polygons. |
 | `has_z` | `Optional[bool]` | True if any member polygon has Z values. |
-| `is_empty` | `bool` | True when all members are empty. |
+| `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation such as `MULTIPOLYGON (((...)), ((...)))`. |
 | `__geo_interface__` | `GeoInterface` | GeoJSON-like mapping with one polygon coordinate sequence per member. |
@@ -72,7 +72,7 @@ print(multi.__geo_interface__)
 
 - The class does not validate overlap between member polygons even though overlapping members are semantically invalid in many GIS contexts.
 - `unique=True` compares the polygons as they are built, ignoring empty holes, and keeps the first of each in the original order.
-  All empty polygons count as equal.
+  Empty polygons are never kept as members, with or without `unique=True`.
 - Hull calculations flatten all polygon hull points from member geometries.
 
 ## Related API
