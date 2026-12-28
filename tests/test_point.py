@@ -1,6 +1,7 @@
 """Test Point."""
 
 import math
+from decimal import Decimal
 from unittest import mock
 
 import pytest
@@ -245,3 +246,16 @@ def test_empty_bounds() -> None:
     point = geometry.Point(None, None)
 
     assert point.bounds == ()
+
+
+def test_decimal_point_equals_itself() -> None:
+    point = geometry.Point(Decimal(1), Decimal(2))
+
+    assert point == geometry.Point(Decimal(1), Decimal(2))
+
+
+@pytest.mark.parametrize("geo_interface", [{"type": "Point"}, None])
+def test_not_equal_to_malformed_interface(geo_interface: object) -> None:
+    other = mock.Mock(__geo_interface__=geo_interface)
+
+    assert geometry.Point(1, 2) != other

@@ -263,6 +263,20 @@ def test_from_polygons_unique() -> None:
     assert polys == polys2
 
 
+def test_from_polygons_keeps_duplicates_by_default() -> None:
+    """
+    Keep every supplied Polygon unless unique=True is requested.
+
+    Otherwise users silently lose members of their MultiPolygon.
+    Source: docs/codedocs/api-reference/multipolygon.md
+    """
+    polygon = geometry.Polygon([(0, 0), (1, 0), (1, 1), (0, 0)])
+
+    polys = geometry.MultiPolygon.from_polygons(polygon, polygon)
+
+    assert len(polys) == 2
+
+
 def test_is_empty() -> None:
     polys = geometry.MultiPolygon([])
 
@@ -285,3 +299,20 @@ def test_empty_bounds() -> None:
     polys = geometry.MultiPolygon([])
 
     assert polys.bounds == ()
+
+
+def test_unique_keeps_first_occurrence_order_with_holes_and_lists() -> None:
+    shell = [(0, 0), (0, 4), (4, 4), (4, 0), (0, 0)]
+    hole = [(1, 1), (1, 2), (2, 2), (2, 1), (1, 1)]
+    other = [(5, 5), (5, 6), (6, 6), (5, 5)]
+
+    polygons = geometry.MultiPolygon(
+        [(shell, [hole]), (other,), (list(shell), [list(hole)]), (shell,)],
+        unique=True,
+    )
+
+    assert [polygon.coords for polygon in polygons.geoms] == [
+        (tuple(shell), (tuple(hole),)),
+        (tuple(other),),
+        (tuple(shell),),
+    ]

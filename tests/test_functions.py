@@ -3,6 +3,10 @@
 import itertools
 import math
 import random
+from collections.abc import Sequence
+from decimal import Decimal
+from fractions import Fraction
+from typing import NoReturn
 
 import pytest
 
@@ -11,6 +15,7 @@ from pygeoif.functions import compare_coordinates
 from pygeoif.functions import compare_geo_interface
 from pygeoif.functions import convex_hull
 from pygeoif.functions import dedupe
+from pygeoif.functions import move_coordinate
 from pygeoif.functions import signed_area
 
 
@@ -74,6 +79,24 @@ def test_centroid_line() -> None:
     assert centroid(a0) == ((math.nan, math.nan), 0)
 
 
+def test_centroid_single_point() -> None:
+    """A one-vertex line gives the caller a NaN centroid and zero area, not a crash."""
+    assert centroid([(1, 2)]) == ((math.nan, math.nan), 0)
+
+
+def test_centroid_far_from_origin_on_one_axis() -> None:
+    """
+    Rings with a large false easting or northing keep an accurate centroid.
+
+    Otherwise users of projected coordinate systems get silently wrong centres
+    (see docs/HISTORY.md).
+    """
+    x = 100_000_000.1
+    ring = [(x, 0.0), (x + 1, 0.0), (x + 1, 1.0), (x, 1.0), (x, 0.0)]
+
+    assert centroid(ring) == ((x + 0.5, 0.5), 1.0)
+
+
 def test_signed_area_0_3d() -> None:
     assert signed_area(((0.0, 0.0, 0.0), (0.0, 0.0, 0.0))) == 0.0
 
@@ -107,6 +130,32 @@ def test_signed_area_circle_ish() -> None:
             assert 3.1 * r**2 < area1 < 3.2 * r**2
 
 
+def test_centroid_empty() -> None:
+    center, area = centroid([])
+
+    assert math.isnan(center[0])
+    assert math.isnan(center[1])
+    assert area == 0
+
+
+def test_centroid_empty_sequence_with_ambiguous_truthiness() -> None:
+    class EmptySequence(Sequence[tuple[float, float]]):
+        def __getitem__(self, index: object) -> NoReturn:
+            raise IndexError(index)  # pragma: no cover
+
+        def __len__(self) -> int:
+            return 0
+
+        def __bool__(self) -> bool:
+            raise AssertionError  # pragma: no cover
+
+    center, area = centroid(EmptySequence())
+
+    assert math.isnan(center[0])
+    assert math.isnan(center[1])
+    assert area == 0
+
+
 def test_signed_area_crescent_ish() -> None:
     for i in range(100):
         x = random.randrange(20) - i
@@ -126,6 +175,89 @@ def test_signed_area_crescent_ish() -> None:
 
 def test_empty_hull() -> None:
     assert convex_hull([]) == []
+
+
+def test_hull_excludes_interior_points_when_products_overflow() -> None:
+    a, b, c = (0.0, 0.0), (4e200, 0.0), (2e200, 4e200)
+    points = [a, b, c, (2e200, 1e200), (1e200, 5e199)]
+
+    assert convex_hull(points) == (a, b, c, a)
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e200, 10**400])
+def test_hull_of_collinear_points_at_different_scales(scale: float) -> None:
+    a, b, c = (0, 0), (scale, scale), (2 * scale, 2 * scale)
+
+    assert convex_hull([a, b, c]) == [a, c]
+
+
+def test_hull_with_non_binary_denominator() -> None:
+    a, b, c = (0.0, 0.0), (Fraction(1, 3), 1.0), (0.328125, 1.0)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_of_horizontal_points() -> None:
+    assert convex_hull([(0.0, 1.0), (1.0, 1.0), (2.0, 1.0)]) == [(0, 1), (2, 1)]
+
+
+def test_hull_when_coordinate_difference_overflows() -> None:
+    a, b, c = (-1e308, 0.0), (9e307, 1.0), (1e308, 1.0)
+
+    assert convex_hull([a, b, c]) == (a, c, b, a)
+
+
+@pytest.mark.parametrize("step", [10**200, 10**400])
+def test_hull_with_large_integer_coordinates_and_float_heights(step: int) -> None:
+    start = 10**400
+    a, b, c = (start, 0.0), (start + step, 1e200), (start + 2 * step, 0.0)
+
+    assert convex_hull([a, b, c]) == (a, c, b, a)
+
+
+@pytest.mark.parametrize("n", [2**57, -(2**57)])
+def test_hull_when_mixed_subtraction_loses_a_difference(n: int) -> None:
+    """Converting n - 2 to float before subtraction hides a turn."""
+    interior = (n, float(n))
+    a, b, c = (n - 15, n + 9), (n + 1, n - 2), (n + 13, n - 4)
+
+    assert convex_hull([interior, a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_rounded_products_are_equal() -> None:
+    """The products n**2 and (n-1)*(n+1) differ by one."""
+    n = 2.0**27
+    a, b, c = (0.0, 0.0), (n, n - 1), (2 * n + 1, 2 * n - 1)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_rounding_reverses_the_turn() -> None:
+    a = (-8.654397772862558e16, -8.654397772862557e16)
+    b = (-5894667662849737.0, -5894667662849733.0)
+    c = (8.382801452281154e16, 8.382801452281154e16)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_products_underflow_to_zero() -> None:
+    a, b, c = (0.0, 0.0), (1e-200, 0.0), (0.0, 1e-200)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_when_products_round_to_the_same_subnormal() -> None:
+    scale = 2.0**-538
+    a, b, c = (0.0, 0.0), (2 * scale, scale), (5 * scale, 3 * scale)
+
+    assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+def test_hull_with_an_infinite_coordinate() -> None:
+    """Keep the original behaviour for non-finite inputs."""
+    for infinity in (math.inf, Decimal("Infinity")):
+        a, b, c = (0, 0), (1, 1), (2, infinity)
+        assert convex_hull([a, b, c]) == (a, b, c, a)
 
 
 def test_point() -> None:
@@ -451,3 +583,74 @@ def test_compare_neq_empty_geo_interface() -> None:
     }
 
     assert compare_geo_interface(geo_if, {}) is False
+
+
+def test_compare_coordinates_decimal() -> None:
+    assert compare_coordinates((Decimal(1), Decimal(2)), (Decimal(1), Decimal(2)))
+    assert not compare_coordinates((Decimal(1),), (Decimal(2),))
+    assert not compare_coordinates((1, 2), 1)
+
+
+def test_compare_geo_interface_extra_empty_point() -> None:
+    empty = {"type": "Point", "coordinates": ()}
+    first = {"type": "GeometryCollection", "geometries": ()}
+    second = {"type": "GeometryCollection", "geometries": (empty,)}
+
+    assert not compare_geo_interface(first, second)
+
+
+@pytest.mark.parametrize("geom_type", ["Point", "GeometryCollection"])
+def test_compare_geo_interface_missing_members(geom_type: str) -> None:
+    assert not compare_geo_interface({"type": geom_type}, {"type": geom_type})
+
+
+def test_move_coordinate_adds_vector() -> None:
+    """
+    Geometries are moved in the direction of the vector, not the opposite way.
+
+    See the move_coordinate docstring in pygeoif/functions.py.
+    """
+    assert move_coordinate((1, 2), (3, 4)) == (4, 6)
+
+
+def test_move_coordinate_takes_the_dimensions_of_the_vector() -> None:
+    """A 2D coordinate moved by a 3D vector gets its z value from the vector."""
+    assert move_coordinate((1, 2), (10, 20, 30)) == (11, 22, 30)
+
+
+def test_signed_area_three_vertices() -> None:
+    """No business rule could be found for this behaviour."""
+    assert signed_area([(0, 0), (1, 0), (0, 1)]) == 0.5
+
+
+def test_compare_geo_interface_longer_collection_is_not_equal() -> None:
+    """An extra member must make collections differ, whatever it looks like."""
+    point = {"type": "Point", "coordinates": (0, 0)}
+    shorter = {"type": "GeometryCollection", "geometries": (point,)}
+    longer = {
+        "type": "GeometryCollection",
+        "geometries": (point, {"type": None, "coordinates": ()}),
+    }
+
+    assert not compare_geo_interface(longer, shorter)
+    assert not compare_geo_interface(shorter, longer)
+
+
+def test_signed_area_infinite_second_vertex() -> None:
+    """No business rule could be found for this behaviour."""
+    assert signed_area([(0, 0), (0, math.inf), (-1, 0), (1, 0)]) == math.inf
+
+
+@pytest.mark.parametrize("value", [10**400, Decimal("sNaN")])
+def test_compare_coordinates_unconvertible_value_is_not_equal(value) -> None:
+    """A value which cannot become a float must not make a comparison raise."""
+    assert not compare_coordinates((1, 2), (1, value))
+
+
+def test_hull_with_overflowing_coordinates_is_closed() -> None:
+    """No business rule could be found for this behaviour."""
+    pts = [(0, 0), (1e200, 2e200), (3e200, 3e200)]
+
+    hull = convex_hull(pts)
+
+    assert hull[0] == hull[-1]

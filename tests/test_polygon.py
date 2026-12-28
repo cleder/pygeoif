@@ -2,6 +2,8 @@
 
 from unittest import mock
 
+import pytest
+
 from pygeoif import geometry
 
 
@@ -260,6 +262,11 @@ def test_from_coordinates_with_holes() -> None:
     polygon = geometry.Polygon(e, [i])
 
     assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+
+
+def test_from_coordinates_empty() -> None:
+    with pytest.raises(TypeError):
+        geometry.Polygon.from_coordinates(())  # type: ignore [arg-type]
 
 
 def test_empty() -> None:

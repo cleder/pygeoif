@@ -12,13 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14-dev']
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15', '3.16-dev']
 
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
@@ -34,13 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.12']
+        python-version: ['3.14']
 
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
@@ -55,13 +55,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.12']
+        python-version: ['3.14']
 
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
@@ -74,7 +74,7 @@ jobs:
           --cov=tests --cov=pygeoif --cov-report=xml
           --hypothesis-profile=coverage
       - name: "Upload coverage to Codecov"
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           fail_ci_if_error: true
           verbose: true
@@ -84,22 +84,24 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.11']
+        python-version: ['3.14']
 
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: |
           uv pip install --upgrade pip
-          uv pip install -e ".[typing, complexity, linting]"
+          uv pip install -e ".[typing, tests, complexity, linting]"
       - name: Typecheck
         run: |
-          mypy pygeoif tests
+          ty check pygeoif tests
+          pyrefly check pygeoif tests
+          zuban check pygeoif
       - name: Linting
         run: |
           ruff format --check pygeoif tests
@@ -112,16 +114,36 @@ jobs:
           radon mi --min B pygeoif
           lizard -l python -w pygeoif
 
+  doc-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.14']
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          uv pip install -e .
+      - name: Test the examples in the documentation
+        run: >-
+          python -m doctest README.md docs/usage.md
+
   pypy:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        pypy-version: ['pypy-3.9', 'pypy-3.10', 'pypy-3.11']
+        pypy-version: ['pypy-3.11', 'pypy-3.12']
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Set up Python ${{ matrix.pypy-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.pypy-version }}
       - name: Install dependencies
@@ -136,12 +158,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        graalpy-version: ['graalpy-24.1']
+        graalpy-version: ['graalpy-25.6.5']
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Set up Python ${{ matrix.graalpy-version }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.graalpy-version }}
       - name: Install dependencies
@@ -155,11 +177,11 @@ jobs:
     name: Build & inspect our package.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
-      - uses: hynek/build-and-inspect-python-package@v2
-      - uses: actions/setup-python@v6
+        uses: astral-sh/setup-uv@v7
+      - uses: hynek/build-and-inspect-python-package@v3.0.2
+      - uses: actions/setup-python@v7
         with:
           python-version-file: "pyproject.toml"
       - name: Check with pyroma
@@ -170,7 +192,7 @@ jobs:
           github.event_name == 'push' &&
           startsWith(github.ref, 'refs/tags')
         run: |
-          uv tool run vercheck $GITHUB_REF_NAME pygeoif/about.py
+          uv tool run vercheck "$GITHUB_REF_NAME" --py pygeoif/about.py
 
 
   test-publish:
@@ -178,7 +200,7 @@ jobs:
         github.event_name == 'push' &&
         github.repository == 'cleder/pygeoif' &&
         startsWith(github.ref, 'refs/tags')
-    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy]
+    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests]
     name: Test install on TestPyPI
     runs-on: ubuntu-latest
     environment: test-release
@@ -186,7 +208,7 @@ jobs:
       id-token: write
     steps:
       - name: Download packages built by build-and-check-package
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: Packages
           path: dist
@@ -201,7 +223,7 @@ jobs:
       github.event_name == 'push' &&
       github.repository == 'cleder/pygeoif' &&
       github.ref == 'refs/heads/main'
-    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy]
+    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests]
     name: Publish to PyPI
     runs-on: ubuntu-latest
     environment: release
@@ -209,7 +231,7 @@ jobs:
       id-token: write
     steps:
       - name: Download packages built by build-and-check-package
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v8
         with:
           name: Packages
           path: dist

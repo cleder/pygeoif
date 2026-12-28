@@ -1,11 +1,18 @@
 """Test Feature and FeatureCollection."""
 
+import json
 import unittest
+import unittest.mock
+from typing import TYPE_CHECKING
+from typing import cast
 
 import pytest
 
 from pygeoif import feature
 from pygeoif import geometry
+
+if TYPE_CHECKING:
+    from pygeoif.types import GeoFeatureInterface
 
 
 class TestFeature:
@@ -25,6 +32,32 @@ class TestFeature:
         assert self.f1 == feature.Feature(self.a)
         assert self.f3 == feature.Feature(self.a, {}, feature_id="1")
 
+    def test_feature_eq_with_properties(self) -> None:
+        """
+        Features with the same geometry and non-empty properties are equal.
+
+        Otherwise users cannot match or deduplicate features that carry attributes.
+        """
+        assert feature.Feature(self.a, {"name": "a"}) == feature.Feature(
+            self.a,
+            {"name": "a"},
+        )
+
+    def test_missing_properties_equal_empty_properties(self) -> None:
+        """
+        "properties" is optional in a GeoJSON-like feature interface.
+
+        A feature that omits it must equal the same feature with empty properties.
+        """
+        without = cast(
+            "GeoFeatureInterface",
+            {"type": "Feature", "geometry": self.a.__geo_interface__},
+        )
+        empty = self.f1.__geo_interface__
+
+        assert feature.feature_geo_interface_equals(without, empty)
+        assert feature.feature_geo_interface_equals(empty, without)
+
     def test_feature_neq_no_geo_interface(self) -> None:
         assert self.f1 != object()
 
@@ -38,7 +71,8 @@ class TestFeature:
         assert self.f1 != unittest.mock.Mock(__geo_interface__={"type": "Feature"})
 
     def test_feature(self) -> None:
-        pytest.raises(TypeError, feature.Feature)
+        with pytest.raises(TypeError):
+            feature.Feature()
         assert self.f1.__geo_interface__ == {
             "type": "Feature",
             "bbox": (0.0, 0.0, 1.0, 1.0),
@@ -101,8 +135,10 @@ class TestFeature:
         )
 
     def test_featurecollection(self) -> None:
-        pytest.raises(TypeError, feature.FeatureCollection)
-        pytest.raises(TypeError, feature.FeatureCollection, None)
+        with pytest.raises(TypeError):
+            feature.FeatureCollection()
+        with pytest.raises(TypeError):
+            feature.FeatureCollection(None)
         assert len(list(self.fc.features)) == 2
         assert len(self.fc) == 2
         assert self.fc.bounds == (0.0, 0.0, 2.0, 2.0)
@@ -198,3 +234,51 @@ class TestFeature:
         fc = feature.FeatureCollection([feature.Feature(ls1), feature.Feature(ls2)])
 
         assert fc.bounds == (0, 1, 3, 4)
+
+    def test_empty_featurecollection_bounds(self) -> None:
+        assert feature.FeatureCollection([]).bounds == ()
+
+    def test_featurecollection_geo_interface_key_order(self) -> None:
+        collection = feature.FeatureCollection([self.f1])
+
+        assert list(collection.__geo_interface__) == ["type", "bbox", "features"]
+
+    def test_empty_featurecollection_geo_interface(self) -> None:
+        collection = feature.FeatureCollection([])
+
+        assert collection.__geo_interface__ == {
+            "type": "FeatureCollection",
+            "features": (),
+        }
+        assert json.loads(json.dumps(collection.__geo_interface__)) == {
+            "type": "FeatureCollection",
+            "features": [],
+        }
+
+    def test_empty_featurecollection_equality(self) -> None:
+        collection = feature.FeatureCollection([])
+
+        assert collection == feature.FeatureCollection(())
+        assert collection == unittest.mock.Mock(
+            __geo_interface__={"type": "FeatureCollection", "features": []},
+        )
+        assert collection != self.fc
+        assert self.fc != collection
+
+    @pytest.mark.parametrize(
+        "interface",
+        [{}, {"type": "FeatureCollection"}, {"type": "Feature", "features": []}],
+    )
+    def test_empty_featurecollection_invalid_interface(
+        self,
+        interface: dict[str, object],
+    ) -> None:
+        assert feature.FeatureCollection([]) != unittest.mock.Mock(
+            __geo_interface__=interface,
+        )
+
+
+def test_not_equal_to_feature_without_geometry() -> None:
+    interface = cast("GeoFeatureInterface", {"type": "Feature", "properties": {}})
+
+    assert not feature.feature_geo_interface_equals(interface, interface)

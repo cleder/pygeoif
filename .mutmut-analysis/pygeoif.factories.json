@@ -1,0 +1,77 @@
+{
+  "module": "pygeoif.factories",
+  "records": [
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/coordinates.py": "68285cc9fe3a69980d6d8c0f23b2f02160df31ed",
+        "pygeoif/factories.py": "e6224530f0c76322d4b18232045b50f573cb6925",
+        "pygeoif/geometry.py": "a62c272a69901f1fe85f4b472d74d0f74c69a706"
+      },
+      "evidence": [
+        "pygeoif/factories.py:273",
+        "pygeoif/coordinates.py:171",
+        "pygeoif/coordinates.py:172",
+        "pygeoif/geometry.py:992",
+        "pygeoif/geometry.py:996",
+        "pygeoif/geometry.py:584"
+      ],
+      "function_hash": "cbb761586cd9ca57c833bfcb9fe89fd030fc6e6c61d95bef23796f0ab5940ff0",
+      "history": [],
+      "last_reason": "The only production caller passes the result straight to MultiPolygon without unique=True. polygon_rings turns (shell,) into (shell, ()) and (shell, []) into (shell, []). Polygon.__init__ maps any falsy holes to interiors = (), so both build the same MultiPolygon. The function is private and no tes\u2026",
+      "mutant": "pygeoif.factories.x__multipolygon_member__mutmut_13",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "`if holes else (shell,)` becomes `if (holes) or True else (shell,)`, so a polygon without holes is returned as (shell, []) instead of (shell,)."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/factories.py": "e6224530f0c76322d4b18232045b50f573cb6925",
+        "pygeoif/functions.py": "620c8076bb081ed6af2bdb86c510a35e0d563a9d"
+      },
+      "evidence": [
+        "pygeoif/factories.py:69",
+        "pygeoif/factories.py:70",
+        "pygeoif/functions.py:65",
+        "pygeoif/functions.py:69"
+      ],
+      "function_hash": "74bdc6463fd947cee4c693e86f72156232c4a5f55fe03d267e88383667397462",
+      "history": [],
+      "last_reason": "s is a local that can only be 1.0 or -1.0. In IEEE float arithmetic, multiplying and dividing by +1.0 or -1.0 give identical results, including for signed zero, infinity and NaN, so the >= 0 comparison always selects the same branch. signed_area returns either the literal 0.0 or a value divided by \u2026",
+      "mutant": "pygeoif.factories.x_get_oriented_ring__mutmut_9",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "`signed_area(ring) / s >= 0` becomes `signed_area(ring) * s >= 0`."
+    },
+    {
+      "attempts": 0,
+      "business_rule": "",
+      "config_hash": "d18e8ef3e92493d6f3ac75143a9a63c62682b2d39eac89b447b2908c964247e4",
+      "dependencies": {
+        "pygeoif/factories.py": "e6224530f0c76322d4b18232045b50f573cb6925",
+        "~/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/typing.py": "5b764419d8afaa79d0745b99b4493af3dddcccc3"
+      },
+      "evidence": [
+        "~/.local/share/uv/python/cpython-3.15.2-linux-x86_64-gnu/lib/python3.15/typing.py:2378",
+        "pygeoif/factories.py:25",
+        "pygeoif/factories.py:144"
+      ],
+      "function_hash": "13a8c993bbb4a03e15196c30185a5351646ca05ec5edfe8ea41422ee6dee00dd",
+      "history": [],
+      "last_reason": "typing.cast returns its second argument unchanged and never evaluates the type argument at runtime. factories imports that stdlib cast directly, so geometry is the same object in both versions. A search of tests and pyproject.toml found no typeguard, beartype or patch of cast. Only static type chec\u2026",
+      "mutant": "pygeoif.factories.x_shape__mutmut_26",
+      "mutmut_version": "3.10.0",
+      "source": "",
+      "status": "equivalent",
+      "summary": "In shape(), the type argument of cast() for dict input changes from \"GeoInterface | GeoCollectionInterface\" to None."
+    }
+  ],
+  "version": 2
+}

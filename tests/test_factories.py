@@ -1,5 +1,8 @@
 """Test the geometry factories."""
 
+import time
+from types import SimpleNamespace
+
 import pytest
 
 from pygeoif import factories
@@ -138,8 +141,27 @@ def test_force2d_collection() -> None:
     assert list(gc2d.geoms) == [geometry.Point(-1, 1), geometry.Point(-2, 2)]
 
 
+def test_force_dimensionality_empty_geometries() -> None:
+    empty_geometries = [
+        geometry.Point(None, None),
+        geometry.LineString(()),
+        geometry.LinearRing(()),
+        geometry.Polygon(()),
+        geometry.MultiPoint(()),
+        geometry.MultiLineString(()),
+        geometry.MultiPolygon(()),
+        geometry.GeometryCollection(()),
+    ]
+    for empty in empty_geometries:
+        for force in (factories.force_2d, factories.force_3d):
+            result = force(empty)
+            assert type(result) is type(empty)
+            assert result.is_empty
+
+
 def test_force_2d_nongeo() -> None:
-    pytest.raises(AttributeError, factories.force_2d, (1, 2, 3))
+    with pytest.raises(AttributeError):
+        factories.force_2d((1, 2, 3))
 
 
 def test_force_3d_point() -> None:
@@ -168,6 +190,51 @@ def test_force_3d_point_with_z() -> None:
     assert p3d.has_z
 
 
+def test_force_3d_preserves_existing_z() -> None:
+    p = geometry.Point(0, 0, 5)
+    p3d = factories.force_3d(p, 1)
+    assert p3d == geometry.Point(0, 0, 5)
+
+    gc = geometry.GeometryCollection(
+        [geometry.Point(1, 2), geometry.Point(3, 4, 5)],
+    )
+    gc3d = factories.force_3d(gc, 1)
+    assert list(gc3d.geoms) == [
+        geometry.Point(1, 2, 1),
+        geometry.Point(3, 4, 5),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("interface", "expected"),
+    [
+        (
+            {"type": "Point", "coordinates": (1, 2, 3, 4)},
+            geometry.Point(1, 2, 3),
+        ),
+        (
+            {"type": "LineString", "coordinates": ((1, 2, 3, 4), (5, 6, 7, 8))},
+            geometry.LineString(((1, 2, 3), (5, 6, 7))),
+        ),
+    ],
+)
+def test_force_3d_drops_extra_dimensions(interface, expected) -> None:
+    context = SimpleNamespace(__geo_interface__=interface)
+
+    assert factories.force_3d(context) == expected
+
+
+def test_force_3d_empty_coordinates() -> None:
+    context = SimpleNamespace(
+        __geo_interface__={"type": "LineString", "coordinates": ()},
+    )
+
+    result = factories.force_3d(context)
+
+    assert isinstance(result, geometry.LineString)
+    assert result.is_empty
+
+
 def test_force_3d_point_noop() -> None:
     p = geometry.Point(1, 2, 3)
     p3d = factories.force_3d(p)
@@ -178,7 +245,8 @@ def test_force_3d_point_noop() -> None:
 
 
 def test_force_3d_nongeo() -> None:
-    pytest.raises(AttributeError, factories.force_3d, (1, 2))
+    with pytest.raises(AttributeError):
+        factories.force_3d((1, 2))
 
 
 def test_orient_true() -> None:
@@ -244,21 +312,11 @@ def test_box_cw() -> None:
     }
 
 
-def test_shell_holes_from_wkt_coords() -> None:
-    shell, holes = factories._shell_holes_from_wkt_coords(
-        [
-            ["0 0", "10 20", "30 40", "0 0"],  # type: ignore
-        ],
-    )
-    assert holes is None
-    assert shell == [(0.0, 0.0), (10.0, 20.0), (30.0, 40.0), (0.0, 0.0)]
-
-
 class TestWKT:
     # valid and supported WKTs
     wkt_ok = [
         "POINT(6 10)",
-        "POINT M (1 1 80)",
+        "POINT Z (1 1 80)",
         "LINESTRING(3 4,10 50,20 25)",
         "LINESTRING (30 10, 10 30, 40 40)",
         (
@@ -276,11 +334,155 @@ class TestWKT:
 
     # these are valid WKTs but not supported
     wkt_fail = [
+        "POINT M (1 1 80)",
         "POINT ZM (1 1 5 60)",
         "POINT EMPTY",
         "MULTIPOLYGON EMPTY",
         "TIN (((0 0 0, 0 0 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 1 0, 0 0 0)))",
     ]
+
+    def test_multipolygon_blanks_between_parentheses(self) -> None:
+        spaced = factories.from_wkt(
+            "MULTIPOLYGON ( ( (0 0, 9 0, 9 9, 0 0) ), ( (1 1, 2 1, 2 2, 1 1) ) )",
+        )
+        compact = factories.from_wkt(
+            "MULTIPOLYGON (((0 0, 9 0, 9 9, 0 0)), ((1 1, 2 1, 2 2, 1 1)))",
+        )
+
+        assert spaced == compact
+        assert len(list(spaced.geoms)) == 2
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT M (1 2)",
+            "POINT M (1 2 3)",
+            "POINTM(1 2 3)",
+            "POINT ZM (1 2 3)",
+            "LINESTRING M (1 2 3, 4 5 6)",
+            "GEOMETRYCOLLECTION M (POINT (1 2 3))",
+            "GEOMETRYCOLLECTION (POINT ZM (1 2 3))",
+        ],
+    )
+    def test_wkt_m_values_are_rejected(self, wkt) -> None:
+        with pytest.raises(
+            factories.WKTParserError,
+            match=r": M values are not supported$",
+        ):
+            factories.from_wkt(wkt)
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT Z (1 2)",
+            "LINESTRING Z (1 2, 3 4)",
+            "POLYGON Z ((0 0 1, 1 0 1, 1 1 1), (0 0, 1 0, 1 1))",
+            "MULTIPOINT Z (1 2 3, 4 5)",
+            "MULTILINESTRING Z ((1 2, 3 4), (1 2 3, 4 5 6))",
+            "MULTIPOLYGON Z (((0 0, 1 0, 1 1)))",
+            "GEOMETRYCOLLECTION Z (POINT (1 2))",
+            "GEOMETRYCOLLECTION Z (GEOMETRYCOLLECTION (POINT (1 2)))",
+        ],
+    )
+    def test_wkt_z_requires_three_coordinates(self, wkt) -> None:
+        with pytest.raises(factories.WKTParserError, match="three coordinates"):
+            factories.from_wkt(wkt)
+
+    @pytest.mark.parametrize(
+        "geom",
+        [
+            geometry.MultiPoint([(1, 2), (3, 4, 5)]),
+            geometry.MultiLineString([[(1, 2), (3, 4)], [(1, 2, 3), (4, 5, 6)]]),
+            geometry.Polygon(
+                [(0, 0, 1), (9, 0, 1), (9, 9, 1)],
+                [[(1, 1), (2, 1), (2, 2)]],
+            ),
+            geometry.MultiPolygon(
+                [([(0, 0), (9, 0), (9, 9)],), ([(0, 0, 1), (9, 0, 1), (9, 9, 1)],)],
+            ),
+            geometry.GeometryCollection(
+                [geometry.Point(1, 2), geometry.Point(1, 2, 3)],
+            ),
+        ],
+    )
+    def test_wkt_mixed_dimensions_roundtrip(self, geom) -> None:
+        assert " Z " not in geom.wkt.split("(")[0]
+        assert factories.from_wkt(geom.wkt) == geom
+
+    @pytest.mark.parametrize("blank", [" ", "\t", "\n", "\r\n", "\f", "\v", " \t "])
+    def test_wkt_any_whitespace(self, blank) -> None:
+        words = ["", "LINESTRING", "Z", "(", "1", "2", "3", ",", "4", "5", "6", ")", ""]
+
+        line = factories.from_wkt(blank.join(words))
+
+        assert line == geometry.LineString([(1, 2, 3), (4, 5, 6)])
+
+    def test_wkt_no_whitespace_after_srid(self) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt("SRID=4326;\tPOINT (1 2)")
+
+    @pytest.mark.parametrize(
+        "unit",
+        ["((", "(", "( ", "(A", "(1", "(,", "(((1"],
+    )
+    def test_wkt_malformed_is_rejected_quickly(self, unit) -> None:
+        # takes many seconds if the parsing time is quadratic in the input length
+        wkt = "POLYGON " + unit * (65_536 // len(unit))
+        start = time.perf_counter()
+
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
+
+        assert time.perf_counter() - start < 2
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT (1 2",
+            "POINT (1 2))",
+            "LINESTRING (0 0, 1 1",
+            "POLYGON ((0 0, 1 1, 1 0)",
+            "POINT(1 2) (3 4)",
+            "POINT (1 2) Z",
+            "POINT (1 2), POINT (3 4)",
+            "POLYGON ((0 0, 1 1, 1 0)) GARBAGE)",
+            "POINT((1 2))",
+            "LINESTRING ((0 0, 1 1))",
+            "POLYGON (0 0, 1 1, 1 0)",
+            "MULTILINESTRING (0 0, 1 1)",
+            "MULTILINESTRING ((0 0, 1 1), 2 2)",
+            "MULTIPOINT ((1 2, 3 4))",
+            "MULTIPOINT (((1 2)))",
+            "MULTIPOLYGON ((0 0, 1 1, 1 0))",
+            "MULTIPOLYGON (((0 0, 1 1, 1 0)), 2 2)",
+            "POINT (1)",
+            "POINT (1 2 3 4)",
+            "POINT (1, 2)",
+            "POINT (A B)",
+            "POINT (NAN NAN)",
+            "POINT (1E999 0)",
+            "POINT (++1 2)",
+            "POINT (1-2 3)",
+            "LINESTRING (0 0, 1 2 0)",
+            "POINT ()",
+            "LINESTRING (0 0,, 1 1)",
+            "LINESTRING (0 0, 1 1,)",
+            "POLYGON (())",
+            "MULTIPOINT (1 2,)",
+            "GEOMETRYCOLLECTION (POINT (1 2),)",
+            "",
+            "(1 2)",
+            "POINT",
+            "POINT 1 2",
+            "POINTS (1 2)",
+            "SRID=4326 POINT (1 2)",
+            "GEOMETRYCOLLECTION (POINT (1 2), FOO)",
+            "GEOMETRYCOLLECTION ((1 2))",
+        ],
+    )
+    def test_wkt_malformed(self, wkt) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
 
     def test_point(self) -> None:
         p = factories.from_wkt("POINT (0.0 1.0)")
@@ -482,13 +684,94 @@ class TestWKT:
         for wkt in self.wkt_ok:
             factories.from_wkt(wkt)
 
+    def test_wkt_exponent_with_plus_sign(self) -> None:
+        point = geometry.Point(1e22, 1)
+
+        assert point.wkt == "POINT (1e+22 1)"
+        assert factories.from_wkt(point.wkt) == point
+
+    def test_wkt_signed_coordinates(self) -> None:
+        line = factories.from_wkt("LINESTRING (+1 -2, 3.5E+3 4e-1)")
+
+        assert line == geometry.LineString([(1, -2), (3500, 0.4)])
+
+    @pytest.mark.parametrize("number", ["+", "1+2", "1+", "++1", "-", "1-2", "1e999"])
+    def test_wkt_misplaced_sign(self, number: str) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(f"POINT ({number} 1)")
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT (1 2)+",
+            "POINT +(1 2)",
+            "POINT (1 2) +1",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0)+)",
+            "POLYGON (+++ (0 0, 1 0, 1 1, 0 0))",
+            "MULTILINESTRING ((0 0, 1 1)+(2 2, 3 3))",
+            "MULTILINESTRING (+)",
+            "POLYGON (+)",
+        ],
+    )
+    def test_wkt_sign_outside_coordinates(self, wkt: str) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
+
+    def test_wkt_missing_ring_parentheses(self) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt("POLYGON (1 2)")
+
+    @pytest.mark.parametrize(
+        "wkt",
+        [
+            "POINT (1 2)-",
+            "POINT E (1 2)",
+            "POINTLESS (1 2)",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0) 1 (0 0, 1 0, 1 1, 0 0))",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0) (0 0, 1 0, 1 1, 0 0))",
+            "POLYGON ((0 0, 1 0, 1 1, 0 0), ((0 0, 1 0, 1 1, 0 0))",
+            "MULTIPOINT ((1 2), (3 4)",
+            "MULTIPOINT (((1 2)), (3 4))",
+            "MULTILINESTRING ((0 0, 1 1) 1, (2 2, 3 3))",
+            "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)) 1, ((2 2, 2 3, 3 3, 2 2)))",
+        ],
+    )
+    def test_wkt_malformed_structure(self, wkt: str) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(wkt)
+
+    def test_wkt_multipolygon_with_spaced_parentheses(self) -> None:
+        polygons = factories.from_wkt(
+            "MULTIPOLYGON ( ((0 0, 1 0, 1 1, 0 0) ), ((2 2, 2 3, 3 3, 2 2) ) )",
+        )
+
+        assert polygons == geometry.MultiPolygon(
+            [
+                (((0, 0), (1, 0), (1, 1), (0, 0)),),
+                (((2, 2), (2, 3), (3, 3), (2, 2)),),
+            ],
+        )
+
+    def test_wkt_mixed_dimensions(self) -> None:
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt("LINESTRING (1 1, 2 2 2)")
+
+    def test_wkt_geometrycollection_exponent_with_plus_sign(self) -> None:
+        collection = geometry.GeometryCollection(
+            [geometry.Point(1e22, 1), geometry.LineString([(0, 0), (1, -1e25)])],
+        )
+
+        assert factories.from_wkt(collection.wkt) == collection
+
     def test_wkt_fail(self) -> None:
         for wkt in self.wkt_fail:
-            pytest.raises(factories.WKTParserError, factories.from_wkt, wkt)
+            with pytest.raises(factories.WKTParserError):
+                factories.from_wkt(wkt)
 
     def test_wkt_tin(self) -> None:
         tin = "TIN (((0 0 0, 0 0 1, 0 1 0, 0 0 0)), ((0 0 0, 0 1 0, 1 1 0, 0 0 0)))"
-        pytest.raises(factories.WKTParserError, factories.from_wkt, tin)
+        with pytest.raises(factories.WKTParserError):
+            factories.from_wkt(tin)
 
 
 class TestAsShape:
@@ -562,14 +845,17 @@ class TestAsShape:
         assert f.__geo_interface__["geometries"][1] == line.__geo_interface__
 
     def test_nongeo(self) -> None:
-        pytest.raises(AttributeError, factories.shape, "a")
+        with pytest.raises(AttributeError):
+            factories.shape("a")
 
     def test_empty_dict(self) -> None:
-        pytest.raises(TypeError, factories.shape, {})
+        with pytest.raises(TypeError):
+            factories.shape({})
 
     def test_notimplemented_interface(self) -> None:
         f = {"type": "Tin", "geometries": (1, 2, 3)}
-        pytest.raises(NotImplementedError, factories.shape, f)
+        with pytest.raises(NotImplementedError):
+            factories.shape(f)
 
     def test_dict_as_shape(self) -> None:
         f = geometry.MultiLineString([[[0.0, 0.0], [1.0, 2.0]]])

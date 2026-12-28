@@ -1,3 +1,19 @@
+#
+#   Copyright (C) 2012 -2026  Christian Ledermann
+#
+#   This library is free software; you can redistribute it and/or
+#   modify it under the terms of the GNU Lesser General Public
+#   License as published by the Free Software Foundation; either
+#   version 2.1 of the License, or (at your option) any later version.
+
+#   This library is distributed in the hope that it will be useful,
+#   but WITHOUT ANY WARRANTY; without even the implied warranty of
+#   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+#   Lesser General Public License for more details.
+
+#   You should have received a copy of the GNU Lesser General Public License
+#   along with this library; if not, write to the Free Software Foundation,
+#   Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """
 Data-generating strategies for property-based testing.
 
@@ -5,8 +21,6 @@ Coordinates are limited to 32 bit floats to avoid precision issues.
 """
 
 from dataclasses import dataclass
-from functools import partial
-from typing import Optional
 from typing import cast
 
 import hypothesis.strategies as st
@@ -39,13 +53,39 @@ __all__ = [
 ]
 
 
-coordinate = partial(
-    st.floats,
-    allow_infinity=False,
-    allow_nan=False,
-    allow_subnormal=False,
-    width=32,
-)
+# the largest finite 32 bit float
+_MAX_COORDINATE = (2.0 - 2.0**-23) * 2.0**127
+# coordinates without bounds are drawn from this range or from the full one
+_ORDINARY_COORDINATE = 1e6
+
+
+def coordinate(
+    min_value: float | None = None,
+    max_value: float | None = None,
+) -> st.SearchStrategy[float]:
+    """
+    Generate finite 32 bit floats between the given values.
+
+    A bound which is ``None`` is set to the limit of 32 bit floats.
+    If a bound was left out, Hypothesis would draw 64 bit floats and reject the
+    example if one of them does not fit into 32 bits, which filters out most of the
+    larger geometries.
+    The full range gives many huge values, so without any bound the coordinates come
+    from either an ordinary range or the full one.
+    """
+    if min_value is None and max_value is None:
+        return st.one_of(
+            coordinate(-_ORDINARY_COORDINATE, _ORDINARY_COORDINATE),
+            coordinate(-_MAX_COORDINATE, _MAX_COORDINATE),
+        )
+    return st.floats(
+        min_value=-_MAX_COORDINATE if min_value is None else min_value,
+        max_value=_MAX_COORDINATE if max_value is None else max_value,
+        allow_infinity=False,
+        allow_nan=False,
+        allow_subnormal=False,
+        width=32,
+    )
 
 
 @dataclass(frozen=True)
@@ -64,8 +104,8 @@ class Srs:
     """
 
     name: str
-    min_xyz: tuple[Optional[float], Optional[float], Optional[float]]
-    max_xyz: tuple[Optional[float], Optional[float], Optional[float]]
+    min_xyz: tuple[float | None, float | None, float | None]
+    max_xyz: tuple[float | None, float | None, float | None]
 
     def longitudes(self) -> st.SearchStrategy[float]:
         """
@@ -106,7 +146,7 @@ epsg4326 = Srs(
 def _point_coords_2d(
     draw: st.DrawFn,
     *,
-    srs: Optional[Srs] = None,
+    srs: Srs | None = None,
 ) -> Point2D:
     """
     Generate 2D points using the given draw function.
@@ -118,7 +158,7 @@ def _point_coords_2d(
 
     Returns:
     -------
-        A tuple of latitude and longitude values generated using the draw function.
+        A tuple of longitude and latitude values.
 
     """
     longitudes = coordinate()
@@ -126,14 +166,14 @@ def _point_coords_2d(
     if srs:
         longitudes = srs.longitudes()
         latitudes = srs.latitudes()
-    return draw(st.tuples(latitudes, longitudes))
+    return draw(st.tuples(longitudes, latitudes))
 
 
 @st.composite
 def _point_coords_3d(
     draw: st.DrawFn,
     *,
-    srs: Optional[Srs] = None,
+    srs: Srs | None = None,
 ) -> Point3D:
     """
     Generate 3D points using the given draw function.
@@ -145,7 +185,7 @@ def _point_coords_3d(
 
     Returns:
     -------
-        A tuple representing the generated 3D points.
+        A tuple of longitude, latitude and elevation values.
 
     """
     longitudes = coordinate()
@@ -155,15 +195,15 @@ def _point_coords_3d(
         longitudes = srs.longitudes()
         latitudes = srs.latitudes()
         elevations = srs.elevations()
-    return draw(st.tuples(latitudes, longitudes, elevations))
+    return draw(st.tuples(longitudes, latitudes, elevations))
 
 
 @st.composite
 def point_coords(
     draw: st.DrawFn,
     *,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> PointType:
     """
     Generate a random point in either 2D or 3D space.
@@ -190,8 +230,8 @@ def point_coords(
 def points(
     draw: st.DrawFn,
     *,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> Point:
     """
     Generate a random point in either 2D or 3D space.
@@ -215,9 +255,9 @@ def line_coords(  # noqa: PLR0913
     draw: st.DrawFn,
     *,
     min_points: int,
-    max_points: Optional[int] = None,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    max_points: int | None = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
     unique: bool = False,
 ) -> LineType:
     """
@@ -256,9 +296,9 @@ def line_coords(  # noqa: PLR0913
 def line_strings(
     draw: st.DrawFn,
     *,
-    max_points: Optional[int] = None,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    max_points: int | None = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> LineString:
     """
     Generate a random linestring in either 2D or 3D space.
@@ -295,9 +335,9 @@ def line_strings(
 def linear_rings(
     draw: st.DrawFn,
     *,
-    max_points: Optional[int] = None,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    max_points: int | None = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> LinearRing:
     """
     Generate a linear ring using the provided draw function.
@@ -340,11 +380,11 @@ def linear_rings(
 def polygons(  # noqa: PLR0913
     draw: st.DrawFn,
     *,
-    max_points: Optional[int] = None,
+    max_points: int | None = None,
     min_interiors: int = 0,
     max_interiors: int = 5,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> Polygon:
     """
     Generate a random polygon using the given strategies.
@@ -407,9 +447,9 @@ def multi_points(
     draw: st.DrawFn,
     *,
     min_points: int = 1,
-    max_points: Optional[int] = None,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    max_points: int | None = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> MultiPoint:
     """
     Generate a MultiPoint geometry object with random coordinates.
@@ -449,8 +489,8 @@ def multi_line_strings(  # noqa: PLR0913
     min_lines: int = 1,
     max_lines: int = 5,
     max_points: int = 10,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> MultiLineString:
     """
     Generate a random MultiLineString object.
@@ -497,8 +537,8 @@ def multi_polygons(  # noqa: PLR0913
     max_points: int = 10,
     min_interiors: int = 0,
     max_interiors: int = 2,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> MultiPolygon:
     """
     Generate a random MultiPolygon object.
@@ -548,8 +588,8 @@ def geometry_collections(  # noqa: PLR0913
     min_interiors: int = 0,
     max_interiors: int = 5,
     max_leaves: int = 3,
-    srs: Optional[Srs] = None,
-    has_z: Optional[bool] = None,
+    srs: Srs | None = None,
+    has_z: bool | None = None,
 ) -> GeometryCollection:
     """
     Generate a random GeometryCollection object.

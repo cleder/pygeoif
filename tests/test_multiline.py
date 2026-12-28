@@ -201,3 +201,26 @@ def test_empty_bounds() -> None:
     lines = geometry.MultiLineString([])
 
     assert lines.bounds == ()
+
+
+def test_unique_keeps_first_occurrence_order() -> None:
+    first = ((3, 3), (4, 4))
+    second = ((1, 1), (2, 2))
+
+    lines = geometry.MultiLineString([first, second, first], unique=True)
+
+    assert [line.coords for line in lines.geoms] == [first, second]
+
+
+def test_duplicate_lines_kept_by_default() -> None:
+    """
+    Repeated lines are kept unless unique=True is asked for.
+
+    Otherwise users and parsed WKT or GeoJSON silently lose lines.
+    Rule: pygeoif/geometry.py, MultiLineString.__init__.
+    """
+    line = ((0, 0), (1, 1))
+
+    lines = geometry.MultiLineString([line, line])
+
+    assert [geom.coords for geom in lines.geoms] == [line, line]

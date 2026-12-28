@@ -20,14 +20,14 @@
 
 from collections.abc import Generator
 from collections.abc import Iterator
+from collections.abc import Mapping
 from collections.abc import Sequence
 from typing import Any
-from typing import Optional
-from typing import Union
 from typing import cast
 
-from pygeoif.functions import compare_coordinates
+from pygeoif.functions import compare_geo_interface
 from pygeoif.geometry import Geometry
+from pygeoif.geometry import GeometryCollection
 from pygeoif.types import Bounds
 from pygeoif.types import GeoFeatureCollectionInterface
 from pygeoif.types import GeoFeatureInterface
@@ -38,20 +38,23 @@ def feature_geo_interface_equals(
     other_interface: GeoFeatureInterface,
 ) -> bool:
     """Check if my interface is the same as the other interface."""
+    my_geometry = my_interface.get("geometry")
+    other_geometry = other_interface.get("geometry")
+    if my_geometry is None or other_geometry is None:
+        return False
     return all(
         [
             my_interface.get("id") == other_interface.get("id"),
             my_interface["type"] == other_interface.get("type"),
-            my_interface["properties"] == other_interface.get("properties"),
-            my_interface["geometry"]["type"] == other_interface["geometry"].get("type"),
-            compare_coordinates(
-                coords=my_interface["geometry"]["coordinates"],
-                other=other_interface["geometry"].get(  # type: ignore [arg-type]
-                    "coordinates",
-                ),
-            ),
+            my_interface.get("properties", {}) == other_interface.get("properties", {}),
+            compare_geo_interface(my_geometry, other_geometry),
         ],
     )
+
+
+def _is_empty(geometry: object) -> bool:
+    """Check for an empty geometry, others without is_empty are not empty."""
+    return bool(getattr(geometry, "is_empty", False))
 
 
 class Feature:
@@ -80,9 +83,9 @@ class Feature:
 
     def __init__(
         self,
-        geometry: Geometry,
-        properties: Optional[dict[str, Any]] = None,
-        feature_id: Optional[Union[str, int]] = None,
+        geometry: Geometry | GeometryCollection,
+        properties: dict[str, Any] | None = None,
+        feature_id: str | int | None = None,
     ) -> None:
         """Initialize the feature."""
         self._geometry = geometry
@@ -91,16 +94,12 @@ class Feature:
 
     def __eq__(self, other: object) -> bool:
         """Check if the geointerfaces are equal."""
-        try:
-            if not other.__geo_interface__.get(  # type: ignore [attr-defined]
-                "geometry",
-            ):
-                return False
-        except AttributeError:
+        geo_interface = getattr(other, "__geo_interface__", None)
+        if not isinstance(geo_interface, Mapping) or not geo_interface.get("geometry"):
             return False
         return feature_geo_interface_equals(
             my_interface=self.__geo_interface__,
-            other_interface=other.__geo_interface__,  # type: ignore [attr-defined]
+            other_interface=cast("GeoFeatureInterface", geo_interface),
         )
 
     def __repr__(self) -> str:
@@ -111,12 +110,12 @@ class Feature:
         )
 
     @property
-    def id(self) -> Optional[Union[str, int]]:
+    def id(self) -> str | int | None:
         """Return the id of the feature."""
         return self._feature_id
 
     @property
-    def geometry(self) -> Geometry:
+    def geometry(self) -> Geometry | GeometryCollection:
         """Return the geometry of the feature."""
         return self._geometry
 
@@ -127,13 +126,19 @@ class Feature:
 
     @property
     def __geo_interface__(self) -> GeoFeatureInterface:
-        """Return the GeoInterface of the geometry with properties."""
+        """
+        Return the GeoInterface of the geometry with properties.
+
+        A feature with an empty geometry is unlocated: its geometry is None.
+        """
+        empty = _is_empty(self._geometry)
         geo_interface: GeoFeatureInterface = {
             "type": "Feature",
-            "bbox": cast("Bounds", self._geometry.bounds),
-            "geometry": self._geometry.__geo_interface__,
+            "geometry": None if empty else self._geometry.__geo_interface__,
             "properties": self._properties,
         }
+        if not empty:
+            geo_interface["bbox"] = cast("Bounds", self._geometry.bounds)
         if self._feature_id is not None:
             geo_interface["id"] = self._feature_id
 
@@ -178,14 +183,13 @@ class FeatureCollection:
 
     def __eq__(self, other: object) -> bool:
         """Check if the geointerfaces are equal."""
-        return self._check_interface(other) and all(
-            (
-                feature_geo_interface_equals(my_interface=mine, other_interface=other)
-                for mine, other in zip(
-                    self.__geo_interface__["features"],
-                    other.__geo_interface__["features"],  # type: ignore [attr-defined]
-                )
-            ),
+        if not self._check_interface(other):
+            return False
+        features = self.__geo_interface__["features"]
+        other_features = cast("Any", other).__geo_interface__.get("features", [])
+        return all(
+            feature_geo_interface_equals(my_interface=mine, other_interface=o)
+            for mine, o in zip(features, other_features, strict=True)
         )
 
     def __len__(self) -> int:
@@ -206,11 +210,20 @@ class FeatureCollection:
         yield from self._features
 
     @property
-    def bounds(self) -> Bounds:
-        """Return the X-Y bounding box."""
-        geom_bounds = list(
-            zip(*(feature.geometry.bounds for feature in self._features)),
-        )
+    def bounds(self) -> Bounds | tuple[()]:
+        """
+        Return the X-Y bounding box of the non-empty geometries.
+
+        An empty tuple is returned if there are none.
+        """
+        boxes = [
+            feature.geometry.bounds
+            for feature in self._features
+            if not _is_empty(feature.geometry)
+        ]
+        if not boxes:
+            return ()
+        geom_bounds = list(zip(*boxes, strict=True))
         return (
             min(geom_bounds[0]),
             min(geom_bounds[1]),
@@ -221,26 +234,25 @@ class FeatureCollection:
     @property
     def __geo_interface__(self) -> GeoFeatureCollectionInterface:
         """Return the GeoInterface of the feature."""
+        features = tuple(feature.__geo_interface__ for feature in self._features)
+        bounds = self.bounds
+        if len(bounds) == 0:
+            return {"type": "FeatureCollection", "features": features}
         return {
             "type": "FeatureCollection",
-            "bbox": self.bounds,
-            "features": tuple(feature.__geo_interface__ for feature in self._features),
+            "bbox": bounds,
+            "features": features,
         }
 
     def _check_interface(self, other: object) -> bool:
-        try:
-            return self.__geo_interface__["type"] == other.__geo_interface__.get(  # type: ignore [attr-defined]
-                "type",
-            ) and len(
-                self.__geo_interface__["features"],
-            ) == len(
-                other.__geo_interface__.get(  # type: ignore [attr-defined]
-                    "features",
-                    [],
-                ),
-            )
-        except AttributeError:
+        geo_interface = getattr(other, "__geo_interface__", None)
+        if not isinstance(geo_interface, Mapping) or "features" not in geo_interface:
             return False
+        return self.__geo_interface__["type"] == geo_interface.get("type") and len(
+            self.__geo_interface__["features"],
+        ) == len(
+            geo_interface["features"],
+        )
 
 
 __all__ = [

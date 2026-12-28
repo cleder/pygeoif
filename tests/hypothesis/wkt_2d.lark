@@ -1,0 +1,51 @@
+// Two dimensional WKT, as far as pygeoif reads it.
+// There is no dimension tag and every point has exactly two numbers.
+// EMPTY geometries and M values are deliberately left out.
+
+start: srid? geometry
+
+// no whitespace may follow the semicolon
+srid: "SRID="i /[0-9]{1,5}/ ";"
+
+?geometry: point
+         | linestring
+         | linearring
+         | polygon
+         | multipoint
+         | multilinestring
+         | multipolygon
+         | geometrycollection
+
+point: "POINT"i _tag point_body
+linestring: "LINESTRING"i _tag line_body
+linearring: "LINEARRING"i _tag ring_body
+polygon: "POLYGON"i _tag polygon_body
+multipoint: "MULTIPOINT"i _tag multipoint_body
+multilinestring: "MULTILINESTRING"i _tag multilinestring_body
+multipolygon: "MULTIPOLYGON"i _tag multipolygon_body
+geometrycollection: "GEOMETRYCOLLECTION"i _tag geometrycollection_body
+
+_tag: _ws?
+
+point_body: _open coordinates _close
+// at least two points make a line and four make a ring
+line_body: _open coordinates (_comma coordinates)+ _close
+ring_body: _open coordinates _comma coordinates _comma coordinates (_comma coordinates)+ _close
+polygon_body: _open ring_body (_comma ring_body)* _close
+// the points are either all in parentheses or all without them
+multipoint_body: _open point_body (_comma point_body)* _close
+               | _open coordinates (_comma coordinates)* _close
+multilinestring_body: _open line_body (_comma line_body)* _close
+multipolygon_body: _open polygon_body (_comma polygon_body)* _close
+geometrycollection_body: _open geometry (_comma geometry)* _close
+
+coordinates: NUMBER _ws NUMBER
+
+_open: "(" _ws?
+_close: _ws? ")"
+_comma: _ws? "," _ws?
+_ws: WS
+
+WS: /[ \t\n\r\f\v]+/
+// the lengths are limited, so that no value overflows to infinity
+NUMBER: /[+-]?([0-9]{1,15}(\.[0-9]{0,15})?|\.[0-9]{1,15})([Ee][+-]?[0-9]{1,2})?/

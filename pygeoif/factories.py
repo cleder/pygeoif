@@ -16,15 +16,18 @@
 #   Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """Geometry Factories."""
 
+import math
 import re
+from functools import partial
 from re import Pattern
-from typing import Optional
-from typing import Union
+from typing import Any
+from typing import TypeAlias
 from typing import cast
 
+from pygeoif.coordinates import num
+from pygeoif.exceptions import DimensionError
 from pygeoif.exceptions import WKTParserError
-from pygeoif.functions import move_geo_interface
-from pygeoif.functions import signed_area
+from pygeoif.functions import ring_direction
 from pygeoif.geometry import Geometry
 from pygeoif.geometry import GeometryCollection
 from pygeoif.geometry import LinearRing
@@ -34,34 +37,32 @@ from pygeoif.geometry import MultiPoint
 from pygeoif.geometry import MultiPolygon
 from pygeoif.geometry import Point
 from pygeoif.geometry import Polygon
+from pygeoif.traversal import map_geo_interface
 from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoCollectionType
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeoType
-from pygeoif.types import Interiors
 from pygeoif.types import LineType
 from pygeoif.types import PointType
 from pygeoif.types import PolygonType
 
-wkt_regex: Pattern[str] = re.compile(
-    pattern=(
-        r"^(SRID=(?P<srid>\d+);)?"
-        "(?P<wkt>"
-        "(?P<type>POINT|LINESTRING|LINEARRING|POLYGON|"
-        "MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
-        "GEOMETRYCOLLECTION)"
-        r"[ACEGIMLONPSRUTYZ\d,\.\-\(\) ]+)$"
-    ),
-    flags=re.IGNORECASE,
+# A group is the content of a pair of parentheses, split at its commas.
+# Each of these items holds words and nested groups.
+_Group: TypeAlias = "list[list[str | _Group]]"
+
+_SRID: Pattern[str] = re.compile(r"^SRID=\d+;(?!\s)")
+_TOKEN: Pattern[str] = re.compile(r"[(),]|[^\s(),]+")
+_NUMBER: Pattern[str] = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)(E[+-]?\d+)?")
+_TYPE_TAG: Pattern[str] = re.compile(
+    "(?P<type>POINT|LINESTRING|LINEARRING|POLYGON|"
+    "MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|"
+    "GEOMETRYCOLLECTION) *(?P<dimension>ZM|Z|M)?",
 )
-outer: Pattern[str] = re.compile(r"\((.+)\)")
-inner: Pattern[str] = re.compile(r"\([^)]*\)")
-mpre: Pattern[str] = re.compile(r"\(\((.+?)\)\)")
 
 
 def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
     s = 1.0 if ccw else -1.0
-    return ring if signed_area(ring) / s >= 0 else ring[::-1]
+    return ring if ring_direction(ring) / s >= 0 else ring[::-1]
 
 
 def orient(polygon: Polygon, ccw: bool = True) -> Polygon:  # noqa: FBT001, FBT002
@@ -93,13 +94,8 @@ def box(
 
 
 def shape(
-    context: Union[
-        GeoType,
-        GeoCollectionType,
-        GeoInterface,
-        GeoCollectionInterface,
-    ],
-) -> Union[Geometry, GeometryCollection]:
+    context: GeoType | GeoCollectionType | GeoInterface | GeoCollectionInterface,
+) -> Geometry | GeometryCollection:
     """
     Return a new geometry with coordinates *copied* from the context.
 
@@ -139,215 +135,203 @@ def shape(
         "MultiLineString": MultiLineString,
         "MultiPolygon": MultiPolygon,
     }
-    geometry = context if isinstance(context, dict) else mapping(context)
-    if not geometry:
-        msg = (  # type: ignore [unreachable]
+    geometry = (
+        cast("GeoInterface | GeoCollectionInterface", context)
+        if isinstance(context, dict)
+        else mapping(cast("GeoType | GeoCollectionType", context))
+    )
+    if not geometry:  # ty: ignore[redundant-condition]
+        msg = (  # zuban: ignore
             "Object does not implement __geo_interface__"
         )
         raise TypeError(msg)
 
     if constructor := type_map.get(geometry["type"]):
-        return constructor._from_dict(  # type: ignore [attr-defined, no-any-return]
-            geometry,
+        return constructor._from_dict(  # zuban: ignore
+            cast("GeoInterface", geometry),
         )
     if geometry["type"] == "GeometryCollection":
-        geometries = [shape(fi) for fi in geometry["geometries"]]
+        members = cast("dict[str, Any]", geometry)
+        geometries = [shape(fi) for fi in members["geometries"]]
         return GeometryCollection(geometries)
     msg = f"[{geometry['type']} is not implemented"
     raise NotImplementedError(msg)
 
 
-def num(number: str) -> float:
+def _parse_groups(text: str) -> _Group:
     """
-    Return a float or integer from a string.
+    Split a WKT string into nested groups.
 
-    Parameters
-    ----------
-    number : str
-        a string representing a number
-
-    Returns
-    -------
-    float or an integer if the string can be converted to an integer
-
+    >>> _parse_groups("POINT (1 2)")
+    [['POINT', [['1', '2']]]]
     """
-    f = float(number)
-    return int(f) if int(f) == f else f
+    root: _Group = [[]]
+    stack = [root]
+    for token in _TOKEN.findall(text):
+        match token:
+            case "(":
+                group: _Group = [[]]
+                stack[-1][-1].append(group)
+                stack.append(group)
+            case ")" if len(stack) > 1:
+                stack.pop()
+            case ")":
+                msg = "Unbalanced parentheses"
+                raise WKTParserError(msg)
+            case ",":
+                stack[-1].append([])
+            case _:
+                stack[-1][-1].append(token)
+    if len(stack) > 1:
+        msg = "Unbalanced parentheses"
+        raise WKTParserError(msg)
+    return root
 
 
-def _point_from_wkt_coordinates(coordinates: str) -> Point:
-    coords = [num(c) for c in coordinates.split()]
-    return Point(*coords)
+def _coordinate(word: str) -> float:
+    if not _NUMBER.fullmatch(word):
+        msg = f"Not a number: {word}"
+        raise WKTParserError(msg)
+    return num(word)
 
 
-def _line_from_wkt_coordinates(coordinates: str) -> LineString:
-    coords = coordinates.split(",")
-    return LineString(
-        cast(
-            "LineType",
-            [tuple(num(c) for c in coord.split()) for coord in coords],
-        ),
-    )
+def _point(item: "list[str | _Group]") -> PointType:
+    match item:
+        case [str(x), str(y)]:
+            return _coordinate(x), _coordinate(y)
+        case [str(x), str(y), str(z)]:
+            return _coordinate(x), _coordinate(y), _coordinate(z)
+        case _:
+            msg = "A point needs two or three coordinates"
+            raise WKTParserError(msg)
 
 
-def _ring_from_wkt_coordinates(coordinates: str) -> LinearRing:
-    coords = coordinates.split(",")
-    return LinearRing(
-        cast(
-            "LineType",
-            [tuple(num(c) for c in coord.split()) for coord in coords],
-        ),
-    )
+def _points(group: _Group) -> LineType:
+    return cast("LineType", [_point(item) for item in group])
 
 
-def _shell_holes_from_wkt_coords(
-    coords: list[str],
-) -> tuple[LineType, Interiors]:
-    """Extract shell and holes from polygon wkt coordinates."""
-    exterior: LineType = cast(
-        "LineType",
-        [tuple(num(c) for c in coord.split()) for coord in coords[0]],
-    )
-    if len(coords) > 1:
-        # we have a polygon with holes
-        interiors = [
-            cast(
-                "LineType",
-                [
-                    cast("PointType", tuple(num(c) for c in coord.split()))
-                    for coord in ext
-                ],
+def _ring(item: "list[str | _Group]") -> LineType:
+    """Return the points of an item which is enclosed in parentheses."""
+    match item:
+        case [list(group)]:
+            return _points(group)
+        case _:
+            msg = "Expected a list of points in parentheses"
+            raise WKTParserError(msg)
+
+
+def _polygon(group: _Group) -> tuple[LineType, list[LineType]]:
+    """Return the shell and the holes of a polygon."""
+    shell, *holes = [_ring(item) for item in group]
+    return shell, holes
+
+
+def _multipoint_member(item: "list[str | _Group]") -> PointType:
+    """Return a point which may or may not be enclosed in parentheses."""
+    match item:
+        case [[point]]:
+            return _point(point)
+        case _:
+            return _point(item)
+
+
+def _multipolygon_member(item: "list[str | _Group]") -> PolygonType:
+    match item:
+        case [list(group)]:
+            shell, holes = _polygon(group)
+            return cast("PolygonType", (shell, holes) if holes else (shell,))
+        case _:
+            msg = "Expected a polygon in parentheses"
+            raise WKTParserError(msg)
+
+
+def _construct(  # noqa: PLR0911
+    geometry_type: str,
+    body: _Group,
+) -> Geometry | GeometryCollection:
+    """Create a geometry of the given type from the content of its parentheses."""
+    match geometry_type, body:
+        case "POINT", [point]:
+            return Point(*_point(point))
+        case "LINESTRING", _:
+            return LineString(_points(body))
+        case "LINEARRING", _:
+            return LinearRing(_points(body))
+        case "POLYGON", _:
+            shell, holes = _polygon(body)
+            return Polygon(shell=shell, holes=holes)
+        case "MULTIPOINT", _:
+            return MultiPoint([_multipoint_member(member) for member in body])
+        case "MULTILINESTRING", _:
+            return MultiLineString([_ring(member) for member in body])
+        case "MULTIPOLYGON", _:
+            return MultiPolygon([_multipolygon_member(member) for member in body])
+        case "GEOMETRYCOLLECTION", _:
+            return GeometryCollection(
+                [cast("Geometry", _geometry(member)) for member in body],
             )
-            for ext in coords[1:]
-        ]
-    else:
-        interiors = None
-    return exterior, interiors
+        case _:
+            msg = f"Wrong number of elements for {geometry_type}"
+            raise WKTParserError(msg)
 
 
-def _polygon_from_wkt_coordinates(coordinates: str) -> Polygon:
-    coords = [
-        interior.strip("()").split(",") for interior in inner.findall(coordinates)
-    ]
-    interior, exteriors = _shell_holes_from_wkt_coords(coords)
-    return Polygon(
-        shell=interior,
-        holes=exteriors,
-    )
+def _check_three_coordinates(group: _Group) -> None:
+    """Check that every point in the group and its subgroups has three numbers."""
+    for item in group:
+        subgroups = [part for part in item if isinstance(part, list)]
+        for subgroup in subgroups:
+            _check_three_coordinates(subgroup)
+        if not subgroups and len(item) != 3:  # noqa: PLR2004
+            msg = "Z requires three coordinates for every point"
+            raise WKTParserError(msg)
 
 
-def _multipoint_from_wkt_coordinates(coordinates: str) -> MultiPoint:
-    coords = [coord.strip().strip("()") for coord in coordinates.split(",")]
-    return MultiPoint(
-        [cast("PointType", tuple(num(c) for c in coord.split())) for coord in coords],
-    )
+def _geometry(item: "list[str | _Group]") -> Geometry | GeometryCollection:
+    """Create a geometry from a type tag followed by a group."""
+    match item:
+        case [*words, list(body)] if tag := _TYPE_TAG.fullmatch(
+            " ".join(map(str, words)),
+        ):
+            if tag["dimension"] in {"M", "ZM"}:
+                msg = "M values are not supported"
+                raise WKTParserError(msg)
+            if tag["dimension"] == "Z":
+                _check_three_coordinates(body)
+            return _construct(tag["type"], body)
+        case _:
+            msg = "Expected a geometry type followed by parentheses"
+            raise WKTParserError(msg)
 
 
-def _multiline_from_wkt_coordinates(coordinates: str) -> MultiLineString:
-    coords = [
-        cast(
-            "LineType",
-            [
-                tuple(num(c) for c in coord.split())
-                for coord in lines.strip("()").split(",")
-            ],
-        )
-        for lines in inner.findall(coordinates)
-    ]
-    return MultiLineString(coords)
+def _single_geometry(text: str) -> Geometry | GeometryCollection:
+    match _parse_groups(text):
+        case [item]:
+            return _geometry(item)
+        case _:
+            msg = "Expected a single geometry"
+            raise WKTParserError(msg)
 
 
-def _multipolygon_from_wkt_coordinates(coordinates: str) -> MultiPolygon:
-    polygons: list[PolygonType] = []
-    m = mpre.split(coordinates)
-    for polygon in m:
-        if not polygon.strip(", "):
-            continue
-        coords = [
-            interior.strip("()").split(",")
-            for interior in inner.findall(f"({polygon})")
-        ]
-        interior, exteriors = _shell_holes_from_wkt_coords(coords)
-        if exteriors:
-            polygons.append(cast("PolygonType", [interior, exteriors]))
-        else:
-            polygons.append(cast("PolygonType", [interior]))
-    return MultiPolygon(polygons)
-
-
-def split_wkt_components(wkt: str) -> list[str]:
-    """
-    Split a WKT (Well-Known Text) string into its individual components.
-
-    This function takes a WKT string and splits it into a list of components,
-    ensuring that commas within nested parentheses are not considered as split points.
-
-    Args:
-        wkt (str): The WKT string to be split.
-
-    Returns:
-        List[str]: A list of strings, each representing a component of the WKT string.
-
-    """
-    components = []
-    start = 0
-    open_count = 0
-
-    for i, char in enumerate(wkt):
-        if char == "(":
-            open_count += 1
-        elif char == ")":
-            open_count -= 1
-        elif char == "," and open_count == 0:
-            # Split only at commas outside parentheses
-            components.append(wkt[start:i].strip())
-            start = i + 1
-
-    # Add the final component
-    components.append(wkt[start:].strip())
-    return components
-
-
-def _multigeometry_from_wkt_coordinates(coordinates: str) -> GeometryCollection:
-    components = split_wkt_components(coordinates)
-    geometries = (cast("Geometry", from_wkt(gc_wkt)) for gc_wkt in components)
-    return GeometryCollection(geometries)
-
-
-def from_wkt(geo_str: str) -> Optional[Union[Geometry, GeometryCollection]]:
+def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
     """Create a geometry from its WKT representation."""
-    type_map = {
-        "POINT": _point_from_wkt_coordinates,
-        "LINESTRING": _line_from_wkt_coordinates,
-        "LINEARRING": _ring_from_wkt_coordinates,
-        "POLYGON": _polygon_from_wkt_coordinates,
-        "MULTIPOINT": _multipoint_from_wkt_coordinates,
-        "MULTILINESTRING": _multiline_from_wkt_coordinates,
-        "MULTIPOLYGON": _multipolygon_from_wkt_coordinates,
-        "GEOMETRYCOLLECTION": _multigeometry_from_wkt_coordinates,
-    }
-
     wkt = geo_str.upper().strip()
     wkt = " ".join(line.strip() for line in wkt.splitlines())
     try:
-        wkt = wkt_regex.match(wkt).group("wkt")  # type: ignore [union-attr]
-        geometry_type = wkt_regex.match(wkt).group("type")  # type: ignore [union-attr]
-        outerstr = outer.search(wkt)
-        coordinates = outerstr.group(1)  # type: ignore [union-attr]
-    except AttributeError as exc:
-        msg = f"Cannot parse {wkt}"
-        raise WKTParserError(msg) from exc
-    constructor = type_map[geometry_type]
-    try:
-        return constructor(coordinates)  # type: ignore [return-value]
-    except TypeError as exc:
-        msg = f"Cannot parse {wkt}"
+        return _single_geometry(_SRID.sub("", wkt))
+    except (
+        WKTParserError,
+        DimensionError,
+        TypeError,
+        OverflowError,
+        RecursionError,
+    ) as exc:
+        msg = f"Cannot parse {wkt}: {exc}"
         raise WKTParserError(msg) from exc
 
 
 def mapping(
-    ob: Union[GeoType, GeoCollectionType],
-) -> Union[GeoCollectionInterface, GeoInterface]:
+    ob: GeoType | GeoCollectionType,
+) -> GeoCollectionInterface | GeoInterface:
     """
     Return a GeoJSON-like mapping.
 
@@ -369,9 +353,44 @@ def mapping(
     return ob.__geo_interface__
 
 
+def _empty_geometry(
+    context: GeoType | GeoCollectionType,
+) -> Geometry | GeometryCollection | None:
+    if isinstance(context, GeometryCollection) and context.is_empty:
+        return GeometryCollection(())
+    if isinstance(context, Point) and context.is_empty:
+        return type(context)(math.nan, math.nan)
+    if (
+        isinstance(
+            context,
+            (
+                LineString,
+                LinearRing,
+                Polygon,
+                MultiPoint,
+                MultiLineString,
+                MultiPolygon,
+            ),
+        )
+        and context.is_empty
+    ):
+        return type(context)(())
+    return None
+
+
+def _drop_z(point: PointType) -> PointType:
+    x, y, *_ = point
+    return (x, y)
+
+
+def _add_z(point: PointType, z: float) -> PointType:
+    x, y, *rest = point
+    return (x, y, rest[0] if rest else z)
+
+
 def force_2d(
-    context: Union[GeoType, GeoCollectionType],
-) -> Union[Geometry, GeometryCollection]:
+    context: GeoType | GeoCollectionType,
+) -> Geometry | GeometryCollection:
     """
     Force the dimensionality of a geometry to 2D.
 
@@ -382,16 +401,20 @@ def force_2d(
     >>> force_2d(LineString([(0, 0, 0), (0, 1, 1), (1, 1, 2)]))
     LineString(((0, 0), (0, 1), (1, 1)))
     """
+    if (empty := _empty_geometry(context)) is not None:
+        return empty
     geometry = mapping(context)
-    return shape(move_geo_interface(geometry, (0, 0)))
+    return shape(map_geo_interface(geometry, _drop_z))
 
 
 def force_3d(
-    context: Union[GeoType, GeoCollectionType],
+    context: GeoType | GeoCollectionType,
     z: float = 0,
-) -> Union[Geometry, GeometryCollection]:
+) -> Geometry | GeometryCollection:
     """
     Force the dimensionality of a geometry to 3D.
+
+    Existing z values are preserved; only coordinates without a z value get ``z``.
 
     >>> force_3d(Point(0, 0))
     Point(0, 0, 0)
@@ -399,11 +422,15 @@ def force_3d(
     Point(0, 0, 1)
     >>> force_3d(Point(0, 0, 0))
     Point(0, 0, 0)
+    >>> force_3d(Point(0, 0, 5), 1)
+    Point(0, 0, 5)
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
+    if (empty := _empty_geometry(context)) is not None:
+        return empty
     geometry = mapping(context)
-    return shape(move_geo_interface(geometry, (0, 0, z)))
+    return shape(map_geo_interface(geometry, partial(_add_z, z=z)))
 
 
 __all__ = [

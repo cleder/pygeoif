@@ -2,8 +2,13 @@
 
 import pytest
 from hypothesis import given
+from hypothesis.strategies import DataObject
+from hypothesis.strategies import data
+from hypothesis.strategies import integers
+from hypothesis.strategies import sampled_from
 
 from pygeoif import geometry
+from pygeoif.exceptions import WKTParserError
 from pygeoif.factories import force_2d
 from pygeoif.factories import from_wkt
 from pygeoif.factories import shape
@@ -59,3 +64,31 @@ def test_interiors(poly: geometry.Polygon) -> None:
 def test_no_interiors(poly: geometry.Polygon) -> None:
     """Test that the strategy generates Polygons without interiors."""
     assert not tuple(poly.interiors)
+
+
+@given(polygons(srs=epsg4326))
+def test_from_coordinates(polygon: geometry.Polygon) -> None:
+    assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+
+
+@given(polygons(srs=epsg4326), integers(min_value=3, max_value=6))
+def test_from_coordinates_too_many_elements(
+    polygon: geometry.Polygon,
+    length: int,
+) -> None:
+    ring = polygon.exterior.coords
+    # a valid (shell, holes) prefix, so that dropping the surplus would not raise
+    coordinates = (ring, (), *(ring,) * (length - 2))
+
+    with pytest.raises(TypeError):
+        geometry.Polygon.from_coordinates(coordinates)  # type: ignore [arg-type]
+
+
+@given(polygons(srs=epsg4326), data())
+def test_from_wkt_stray_plus_sign(poly: geometry.Polygon, choice: DataObject) -> None:
+    wkt = poly.wkt
+    ends = [i + 1 for i, char in enumerate(wkt) if char.isdigit() or char == ")"]
+    position = choice.draw(sampled_from(ends))
+
+    with pytest.raises(WKTParserError):
+        from_wkt(f"{wkt[:position]}+{wkt[position:]}")
