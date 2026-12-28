@@ -206,10 +206,15 @@ def _finite_coordinate(value: float | Decimal) -> bool:
     return isinstance(value, Rational) or math.isfinite(value)
 
 
+def _all_finite(values: tuple[float, ...]) -> bool:
+    """Check that no coordinate is infinite or NaN."""
+    return all(_finite_coordinate(v) for v in values)
+
+
 def _fallback_orientation(values: tuple[float, ...], turn: float) -> float:
     """Use the exact sign if the values allow it, otherwise keep the rounded turn."""
     try:
-        if not all(_finite_coordinate(v) for v in values):
+        if not _all_finite(values):
             return turn
         return _exact_orientation(values)
     except TypeError:
@@ -245,7 +250,7 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     except DecimalException:
         # Finite values are recomputed below. Otherwise there is no correct sign,
         # so the caller gets the error.
-        if not all(_finite_coordinate(v) for v in values):
+        if not _all_finite(values):
             raise
         turn = math.nan
     return _fallback_orientation(values, turn)
