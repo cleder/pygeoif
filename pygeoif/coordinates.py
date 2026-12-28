@@ -137,15 +137,15 @@ def _unique_by(items: Iterable[_T], key: Callable[[_T], Hashable]) -> list[_T]:
     return list(unique.values())
 
 
-def _line_key(line: LineInputType) -> Hashable:
+def _line_key(line: LineInputType) -> tuple[PointType, ...]:
+    """Key a line as the LineString it becomes: deduplicated."""
     # tuple() of each point, as points such as arrays are not hashable
-    return tuple(map(tuple, cast("LineType", _normalised(line))))
+    return tuple(dedupe(cast("LineType", map(tuple, _normalised(line)))))
 
 
-def _ring_key(ring: LineInputType) -> Hashable:
+def _ring_key(ring: LineInputType) -> tuple[PointType, ...]:
     """Key a ring as the LinearRing it becomes: deduplicated and closed."""
-    # tuple() of each point, so that anything which is not a point raises here
-    points = tuple(dedupe(cast("LineType", map(tuple, _normalised(ring)))))
+    points = _line_key(ring)
     if points and points[0] != points[-1]:
         return (*points, points[0])
     return points

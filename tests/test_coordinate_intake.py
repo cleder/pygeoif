@@ -524,3 +524,27 @@ def test_unique_copies_points_from_a_reused_buffer(buffer) -> None:
 
     assert multipoint.wkt == geometry.MultiPoint(ring).wkt
     assert lines.wkt == geometry.MultiLineString([ring]).wkt
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [[(0, 0), (1, 1)], [(0, 0), (0, 0), (1, 1)]],
+        [[(0, 0), (0, 0), (1, 1)], [(0, 0), (1, 1)]],
+        [[(0, 0), (1, 1)], [(0, 0), [0, 0], P, (1, 1)]],
+        [[(0, 0), (1, 1)], [(0, 0), geometry.Point(NAN, NAN), (0, 0), (1, 1)]],
+    ],
+)
+def test_unique_lines_ignore_consecutive_repeated_points(lines) -> None:
+    unique = geometry.MultiLineString(lines, unique=True)
+
+    assert unique.wkt == "MULTILINESTRING ((0 0, 1 1))"
+
+
+def test_unique_lines_keep_non_consecutive_repeated_points() -> None:
+    lines = geometry.MultiLineString(
+        [[(0, 0), (1, 1)], [(0, 0), (1, 1), (0, 0)]],
+        unique=True,
+    )
+
+    assert lines.wkt == "MULTILINESTRING ((0 0, 1 1),(0 0, 1 1, 0 0))"

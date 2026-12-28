@@ -2,6 +2,7 @@
 
 ## 1.7.0 (unreleased)
 
+- `MultiLineString(..., unique=True)` compares lines as they are built, so consecutive repeated points do not keep duplicate lines (#469).
 - fix `force_2d`, `force_3d` and `move_coordinates` raising `TypeError` for coordinates which are not `int` or `float`, such as `Decimal` or `Fraction`.
   The values of the vector must still be of a type which can be added to the coordinates, so moving `Decimal` coordinates by `float` values raises `TypeError`.
 - `force_2d` keeps x and y as they are instead of adding zero to them, so that `-0.0` and high-precision values are unchanged.
