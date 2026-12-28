@@ -9,6 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from typing_extensions import override
 
+from pygeoif import feature
 from pygeoif import geometry
 from pygeoif.factories import from_wkt
 
@@ -355,17 +356,53 @@ def test_truthy_empty_member(x: int, y: int) -> None:
     assert mixed.__geo_interface__["geometries"] == (point.__geo_interface__,)
 
 
+class _TruthyCollection(geometry.GeometryCollection):
+    """Remain truthy even when empty."""
+
+    @override
+    def __bool__(self) -> bool:
+        return True
+
+
 def test_truthy_empty_collection_subclass() -> None:
     """A nested collection can override the default truth test."""
+    collection = geometry.GeometryCollection([_TruthyCollection([])])
+    assert collection.is_empty
+    assert collection.bounds == ()
 
-    class Truthy(geometry.GeometryCollection):
-        """Remain truthy even when empty."""
 
+def test_deep_truthy_collection_subclass() -> None:
+    """Custom truth tests must not make inherited emptiness checks recurse."""
+    nested = _TruthyCollection([geometry.Point(1, 2)])
+    same = _TruthyCollection([geometry.Point(1, 2)])
+    empty = _TruthyCollection([])
+    for _ in range(sys.getrecursionlimit()):
+        nested = _TruthyCollection([nested])
+        same = _TruthyCollection([same])
+        empty = _TruthyCollection([empty])
+
+    assert nested.bounds == (1, 2, 1, 2)
+    assert len(nested.__geo_interface__["geometries"]) == 1
+    assert feature.Feature(nested) == feature.Feature(same)
+    assert empty.is_empty
+    assert empty.bounds == ()
+    assert empty.__geo_interface__["geometries"] == ()
+    assert feature.Feature(empty) != feature.Feature(empty)
+
+
+def test_nested_collection_emptiness_override() -> None:
+    """A custom emptiness check takes precedence over the stored members."""
+
+    class Empty(_TruthyCollection):
+        """Report an empty collection regardless of its contents."""
+
+        @property
         @override
-        def __bool__(self) -> bool:
+        def is_empty(self) -> bool:
+            """Ignore the stored point."""
             return True
 
-    collection = geometry.GeometryCollection([Truthy([])])
+    collection = geometry.GeometryCollection([Empty([geometry.Point(1, 2)])])
     assert collection.is_empty
     assert collection.bounds == ()
 

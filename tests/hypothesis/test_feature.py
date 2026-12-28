@@ -82,8 +82,10 @@ def test_feature_equality_respects_exported_properties(
     assert first != ReadOnlyGeoInterface(second)
     assert first == equivalent
     assert equivalent == first
-    assert Dynamic(point) == equivalent
-    assert Dynamic(point) != feature.Feature(point)
+    dynamic = Dynamic(point)
+    assert dynamic.properties == {}
+    assert dynamic == equivalent
+    assert dynamic != feature.Feature(point)
     assert feature.FeatureCollection([first]) != feature.FeatureCollection([second])
 
 

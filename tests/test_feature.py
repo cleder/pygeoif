@@ -411,8 +411,7 @@ def test_array_like_bounds(x: int, y: int) -> None:
     class ArrayBounds:
         """Mimic the ambiguous truth value of a multi-element array."""
 
-        def __bool__(self) -> bool:
-            raise ValueError
+        __bool__ = unittest.mock.Mock(side_effect=ValueError)
 
         def __iter__(self) -> "Iterator[int]":
             return iter((x, y, x + 1, y + 1))
@@ -422,6 +421,7 @@ def test_array_like_bounds(x: int, y: int) -> None:
     point = feature.Feature(geometry.Point(x - 1, y - 1))
     collection = feature.FeatureCollection([member, point])
     assert collection.bounds == (x - 1, y - 1, x + 1, y + 1)
+    ArrayBounds.__bool__.assert_not_called()
 
 
 @given(st.integers(-100, 100), st.integers(-100, 100))

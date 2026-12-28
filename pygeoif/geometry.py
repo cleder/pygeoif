@@ -1143,14 +1143,20 @@ class GeometryCollection(_MultiGeometry):
     @override
     def is_empty(self) -> bool:
         """Check retained members without recursing into nested collections."""
-        for geom in self._geoms:
-            # Only the default truth test guarantees a retained child is nonempty.
-            if (
+        stack = [iter(self._geoms)]
+        while stack:
+            geom = next(stack[-1], None)
+            if geom is None:
+                stack.pop()
+            elif (
                 isinstance(geom, GeometryCollection)
-                and type(geom).__bool__ is _Geometry.__bool__
+                and type(geom).is_empty is GeometryCollection.is_empty
             ):
-                return False
-            if not geom.is_empty:
+                # The default truth test already discarded empty collections.
+                if type(geom).__bool__ is _Geometry.__bool__:
+                    return False
+                stack.append(iter(geom._geoms))  # noqa: SLF001
+            elif not geom.is_empty:
                 return False
         return True
 
