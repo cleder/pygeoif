@@ -236,8 +236,19 @@ def test_unique_points_compare_the_built_points(points) -> None:
 
     unique = geometry.MultiPoint(points, unique=True)
 
-    assert len(unique) == len(_without_repeats(built))
-    assert [p.coords for p in unique.geoms] == [c for c in _without_repeats(built) if c]
+    expected = [c for c in _without_repeats(built) if c]
+    assert len(unique) == len(expected)
+    assert [p.coords for p in unique.geoms] == expected
+
+
+@given(st.lists(ROUGH_POINTS, max_size=6))
+def test_empty_points_are_not_members(points) -> None:
+    built = [p.coords for p in map(geometry.Point, points) if not p.is_empty]
+
+    multi = geometry.MultiPoint(points)
+
+    assert len(multi) == len(built)
+    assert [p.coords for p in multi.geoms] == built
 
 
 @given(st.lists(ROUGH_LINES, max_size=5))
@@ -246,10 +257,19 @@ def test_unique_lines_compare_the_built_lines(lines) -> None:
 
     unique = geometry.MultiLineString(lines, unique=True)
 
-    assert len(unique) == len(_without_repeats(built))
-    assert [line.coords for line in unique.geoms] == [
-        c for c in _without_repeats(built) if c
-    ]
+    expected = [c for c in _without_repeats(built) if c]
+    assert len(unique) == len(expected)
+    assert [line.coords for line in unique.geoms] == expected
+
+
+@given(st.lists(ROUGH_LINES, max_size=5))
+def test_empty_lines_are_not_members(lines) -> None:
+    built = [line.coords for line in map(geometry.LineString, lines) if line]
+
+    multi = geometry.MultiLineString(lines)
+
+    assert len(multi) == len(built)
+    assert [line.coords for line in multi.geoms] == built
 
 
 @given(st.lists(ROUGH_POLYGONS, max_size=5))
@@ -261,10 +281,23 @@ def test_unique_polygons_compare_the_built_polygons(polygons) -> None:
 
     unique = geometry.MultiPolygon(polygons, unique=True)
 
-    assert len(unique) == len(_without_repeats(built))
-    assert [p.__geo_interface__["coordinates"] for p in unique.geoms] == [
-        c for c in _without_repeats(built) if c
+    expected = [c for c in _without_repeats(built) if c]
+    assert len(unique) == len(expected)
+    assert [p.__geo_interface__["coordinates"] for p in unique.geoms] == expected
+
+
+@given(st.lists(ROUGH_POLYGONS, max_size=5))
+def test_empty_polygons_are_not_members(polygons) -> None:
+    built = [
+        p.__geo_interface__["coordinates"]
+        for p in (geometry.Polygon(*rings) for rings in polygons)
+        if p
     ]
+
+    multi = geometry.MultiPolygon(polygons)
+
+    assert len(multi) == len(built)
+    assert [p.__geo_interface__["coordinates"] for p in multi.geoms] == built
 
 
 @given(line_coords(min_points=3, max_points=8, has_z=False))

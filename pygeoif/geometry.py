@@ -78,8 +78,6 @@ def _unique_by(geoms: Iterable[_G], key: Callable[[_G], Hashable]) -> Iterable[_
 
 def _polygon_key(polygon: "Polygon") -> Hashable:
     # not Polygon.coords, which tells empty holes apart from no holes
-    if polygon.is_empty:
-        return ()
     rings = (polygon.exterior, *polygon.interiors)
     return tuple(ring.coords for ring in rings)
 
@@ -719,6 +717,7 @@ class _MultiGeometry(_Geometry):
     Heterogeneous collections of geometric objects.
 
     The collection may be homogeneous (MultiPoint etc.) or heterogeneous.
+    Empty geometries are not kept as members.
     """
 
     @property
@@ -742,19 +741,26 @@ class _MultiGeometry(_Geometry):
     @property
     @override
     def _all_z(self) -> bool:
-        parts = (geom for geom in self.geoms if not geom.is_empty)
-        return bool(self.has_z) and all(geom._all_z for geom in parts)  # noqa: SLF001
+        return bool(self.has_z) and all(geom._all_z for geom in self.geoms)  # noqa: SLF001
+
+    def _set_members(self, geoms: Iterable[_Geometry]) -> None:
+        """Keep the geometries which are not empty."""
+        object.__setattr__(
+            self,
+            "_geoms",
+            tuple(geom for geom in geoms if not geom.is_empty),
+        )
 
     @property
     def geoms(self) -> Iterator[_Geometry]:
         """Iterate over the geometries."""
-        yield from (geom for geom in self._geoms if not geom.is_empty)
+        yield from self._geoms
 
     @property
     @override
     def is_empty(self) -> bool:
-        """Return if collection is not empty and all its member are not empty."""
-        return all(geom.is_empty for geom in self._geoms)
+        """Return True if the collection has no geometries."""
+        return not self._geoms
 
     @override
     def _get_bounds(self) -> Bounds:
@@ -807,7 +813,7 @@ class MultiPoint(_MultiGeometry):
         geoms: Iterable[Point] = (Point(*unpacked(normalise_point(p))) for p in points)
         if unique:
             geoms = _unique_by(geoms, lambda point: point.coords)
-        object.__setattr__(self, "_geoms", tuple(geoms))
+        self._set_members(geoms)
 
     def __len__(self) -> int:
         """Return the number of points in this MultiPoint."""
@@ -817,7 +823,7 @@ class MultiPoint(_MultiGeometry):
         """Return the representation."""
         coordinates = tuple(
             geom.coords[0]  # zuban: ignore
-            for geom in self._geoms
+            for geom in self.geoms
             if geom.coords
         )
         return f"{self.geom_type}({coordinates})"
@@ -905,7 +911,7 @@ class MultiLineString(_MultiGeometry):
         geoms: Iterable[LineString] = (LineString(line) for line in lines)
         if unique:
             geoms = _unique_by(geoms, lambda line: line.coords)
-        object.__setattr__(self, "_geoms", tuple(geoms))
+        self._set_members(geoms)
 
     def __len__(self) -> int:
         """Return the number of lines in the collection."""
@@ -913,7 +919,7 @@ class MultiLineString(_MultiGeometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}({tuple(geom.coords for geom in self._geoms)})"
+        return f"{self.geom_type}({tuple(geom.coords for geom in self.geoms)})"
 
     @property
     @override
@@ -1014,7 +1020,7 @@ class MultiPolygon(_MultiGeometry):
         )
         if unique:
             geoms = _unique_by(geoms, _polygon_key)
-        object.__setattr__(self, "_geoms", tuple(geoms))
+        self._set_members(geoms)
 
     def __len__(self) -> int:
         """Return the number of polygons in the collection."""
