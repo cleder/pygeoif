@@ -44,6 +44,12 @@ convex_hull(points: Iterable[Point2D]) -> LineType
 
 Builds a hull from 2D points using Andrew's monotone chain algorithm.
 
+The turns of the hull are decided exactly, at a cost which depends on the number type.
+`Decimal` coordinates are much slower than `float` coordinates, because every turn is calculated with `Decimal` arithmetic at a precision wide enough to keep its sign.
+For 10,000 random points, `Decimal` input took about 320 ms and `float` input about 23 ms on CPython 3.15.
+If the digits beyond `float` precision do not matter to you, convert the coordinates with `float()` first.
+The hull then has `float` coordinates, and points which only differ beyond that precision become the same point.
+
 ### `compare_coordinates`
 
 ```python
