@@ -1110,11 +1110,13 @@ class GeometryCollection(_MultiGeometry):
     @override
     def is_empty(self) -> bool:
         """Check the current members, including when nesting a collection."""
-        pending = list(reversed(self._geoms))
+        pending: list[Iterator[_Geometry]] = [iter(self._geoms)]
         while pending:
-            geom = pending.pop()
-            if type(geom) is GeometryCollection:
-                pending.extend(reversed(geom._geoms))  # noqa: SLF001
+            geom = next(pending[-1], None)
+            if geom is None:
+                pending.pop()
+            elif type(geom) is GeometryCollection:
+                pending.append(iter(geom._geoms))  # noqa: SLF001
             elif not geom.is_empty:
                 return False
         return True

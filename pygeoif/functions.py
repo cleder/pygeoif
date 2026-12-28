@@ -204,6 +204,24 @@ def compare_coordinates(
 
 
 _Interface = GeoInterface | GeoCollectionInterface
+_Pairs = Iterator[tuple[_Interface, _Interface]]
+
+
+def _compare_pair(left: _Interface, right: _Interface, pending: list[_Pairs]) -> bool:
+    """Compare one pair, queuing matching collections for ordered traversal."""
+    if left["type"] != right["type"]:
+        return False
+    if left["type"] != "GeometryCollection":
+        return compare_coordinates(
+            coords=left["coordinates"],
+            other=cast("GeoInterface", right)["coordinates"],
+        )
+    first = left["geometries"]
+    second = cast("GeoCollectionInterface", right)["geometries"]
+    if len(first) != len(second):
+        return False
+    pending.append(zip(first, second, strict=True))
+    return True
 
 
 def compare_geo_interface(
@@ -211,26 +229,13 @@ def compare_geo_interface(
     second: GeoInterface | GeoCollectionInterface,
 ) -> bool:
     """Compare nested interfaces in member order without recursive calls."""
-    pending: list[Iterator[tuple[_Interface, _Interface]]] = [iter([(first, second)])]
+    pending: list[_Pairs] = [iter([(first, second)])]
     try:
         while pending:
             pair = next(pending[-1], None)
             if pair is None:
                 pending.pop()
-                continue
-            left, right = pair
-            if left["type"] != right["type"]:
-                return False
-            if left["type"] == "GeometryCollection":
-                first_geometries = left["geometries"]
-                second_geometries = cast("GeoCollectionInterface", right)["geometries"]
-                if len(first_geometries) != len(second_geometries):
-                    return False
-                pending.append(zip(first_geometries, second_geometries, strict=True))
-            elif not compare_coordinates(
-                coords=left["coordinates"],
-                other=cast("GeoInterface", right)["coordinates"],
-            ):
+            elif not _compare_pair(*pair, pending):
                 return False
     except KeyError:
         return False
