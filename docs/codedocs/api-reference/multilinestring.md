@@ -23,9 +23,9 @@ MultiLineString(lines: Sequence[LineType], unique: bool = False) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[LineString]` | Yields non-empty member lines. |
+| `geoms` | `Iterator[LineString]` | Yields the member lines. |
 | `has_z` | `Optional[bool]` | True if any member line has Z values. |
-| `is_empty` | `bool` | True when all members are empty. |
+| `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation such as `MULTILINESTRING ((...),(...))`. |
 | `__geo_interface__` | `GeoInterface` | GeoJSON-like mapping for the collection. |
@@ -66,7 +66,7 @@ print(multi.__geo_interface__)
 ## Notes
 
 - `unique=True` compares the lines as they are built and keeps the first of each in the original order.
-  All empty lines count as equal.
+  Empty lines are never kept as members, with or without `unique=True`.
 - The class aggregates hull input by yielding points from each member line.
 - The public surface is intentionally small because `_MultiGeometry` provides most collection behavior.
 

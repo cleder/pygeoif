@@ -67,8 +67,7 @@ def _unique_by(geoms: Iterable[_G], key: Callable[[_G], Hashable]) -> Iterable[_
     Remove geometries with the same key, keeping the order of first appearance.
 
     The key is taken from the geometry as it was built, so that it can not differ
-    from what the constructors make of their input. Empty geometries all have
-    empty coordinates, so only the first of them is kept.
+    from what the constructors make of their input.
     """
     unique: dict[Hashable, _G] = {}
     for geom in geoms:
@@ -821,11 +820,7 @@ class MultiPoint(_MultiGeometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        coordinates = tuple(
-            geom.coords[0]  # zuban: ignore
-            for geom in self.geoms
-            if geom.coords
-        )
+        coordinates = tuple(c for geom in self.geoms for c in geom.coords)
         return f"{self.geom_type}({coordinates})"
 
     @property
@@ -847,11 +842,7 @@ class MultiPoint(_MultiGeometry):
     def __geo_interface__(self) -> GeoInterface:
         """Return the geo interface."""
         geo_interface = cast("GeoInterface", super().__geo_interface__)
-        coordinates = tuple(
-            geom.coords[0]  # zuban: ignore
-            for geom in self.geoms
-            if geom.coords
-        )
+        coordinates = tuple(c for geom in self.geoms for c in geom.coords)
         geo_interface["coordinates"] = cast("Sequence[PointType]", coordinates)
         return geo_interface
 

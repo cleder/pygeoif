@@ -24,9 +24,9 @@ MultiPoint(points: Sequence[PointType], unique: bool = False) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[Point]` | Yields non-empty points in the collection. |
+| `geoms` | `Iterator[Point]` | Yields the points in the collection. |
 | `has_z` | `Optional[bool]` | True if any stored point has Z values. |
-| `is_empty` | `bool` | True when all stored members are empty. |
+| `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation such as `MULTIPOINT ((0 0), (1 1))`. |
 | `__geo_interface__` | `GeoInterface` | GeoJSON-like mapping for the collection. |
@@ -63,7 +63,7 @@ print(points.__geo_interface__)
 ## Notes
 
 - `unique=True` compares the points as they are built and keeps the first of each in the original order.
-  All empty points count as equal.
+  Empty points are never kept as members, with or without `unique=True`.
 - The collection inherits bounds and hull behavior from `_MultiGeometry`.
 - `MultiPoint` does not expose a flat `.coords` property; iterate `geoms` instead.
 
