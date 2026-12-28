@@ -76,6 +76,19 @@ def _unique_by(geoms: Iterable[_G], key: Callable[[_G], Hashable]) -> Iterable[_
     return unique.values()
 
 
+def _polygon_coords(polygon: "Polygon") -> PolygonType:
+    """Return the shell and the holes, for internal use instead of Polygon.coords."""
+    if polygon._geoms[1]:  # noqa: SLF001
+        return cast(
+            "PolygonType",
+            (
+                polygon.exterior.coords,
+                tuple(interior.coords for interior in polygon.interiors if interior),
+            ),
+        )
+    return cast("PolygonType", (polygon.exterior.coords,))
+
+
 def _polygon_key(polygon: "Polygon") -> Hashable:
     # not Polygon.coords, which tells empty holes apart from no holes
     rings = (polygon.exterior, *polygon.interiors)
@@ -440,7 +453,7 @@ class LineString(_Geometry):
         """Return the geometry coordinates."""
         coordinates = tuple(
             point.coords[0]  # zuban: ignore
-            for point in self.geoms
+            for point in self._geoms
             if point.coords
         )
         return cast("LineType", coordinates)
@@ -459,12 +472,12 @@ class LineString(_Geometry):
     @override
     def has_z(self) -> bool | None:
         """Return True if the geometry's coordinate sequence(s) have z values."""
-        return self._geoms[0].has_z if self.geoms else None
+        return self._geoms[0].has_z if self._geoms else None
 
     @property
     @override
     def _wkt_coords(self) -> str:
-        return ", ".join(point._wkt_coords for point in self.geoms)  # noqa: SLF001
+        return ", ".join(point._wkt_coords for point in self._geoms)  # noqa: SLF001
 
     @property
     @override
@@ -609,7 +622,7 @@ class Polygon(_Geometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}{self.coords}"
+        return f"{self.geom_type}{_polygon_coords(self)}"
 
     @property
     def exterior(self) -> LinearRing:
@@ -638,15 +651,7 @@ class Polygon(_Geometry):
 
         Note that this is not implemented in Shapely.
         """
-        if self._geoms[1]:
-            return cast(
-                "PolygonType",
-                (
-                    self.exterior.coords,
-                    tuple(interior.coords for interior in self.interiors if interior),
-                ),
-            )
-        return cast("PolygonType", (self.exterior.coords,))
+        return _polygon_coords(self)
 
     @property
     @override
@@ -1020,7 +1025,7 @@ class MultiPolygon(_MultiGeometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}({tuple(geom.coords for geom in self.geoms)})"
+        return f"{self.geom_type}({tuple(map(_polygon_coords, self.geoms))})"
 
     @property
     @override
@@ -1048,7 +1053,7 @@ class MultiPolygon(_MultiGeometry):
     @classmethod
     def from_polygons(cls, *args: Polygon, unique: bool = False) -> "MultiPolygon":
         """Create a MultiPolygon from Polygons."""
-        return cls([poly.coords for poly in args], unique=unique)
+        return cls([_polygon_coords(poly) for poly in args], unique=unique)
 
     @classmethod
     @override
@@ -1135,7 +1140,7 @@ class GeometryCollection(_MultiGeometry):
                 return False
             if other_geo.get("type") != "GeometryCollection":
                 return False
-            if len(other_geo.get("geometries", [])) != len(self):
+            if len(other_geo.get("geometries", [])) != len(self._geoms):
                 return False
         except (AttributeError, TypeError, KeyError):
             return False
