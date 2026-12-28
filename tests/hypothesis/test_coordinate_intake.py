@@ -279,3 +279,24 @@ def test_points_are_copied_without_unique(coords: LineType) -> None:
 
     assert geometry.LineString(reused()).wkt == geometry.LineString(coords).wkt
     assert geometry.LineString(one_shot).wkt == geometry.LineString(coords).wkt
+
+
+@given(line_coords(min_points=2, max_points=8, has_z=False), st.data())
+def test_unique_lines_ignore_consecutive_repeated_points(
+    coords: LineType,
+    data: st.DataObject,
+) -> None:
+    repeated = [
+        point
+        for point in coords
+        for _ in range(data.draw(st.integers(min_value=1, max_value=3)))
+    ]
+
+    assert (
+        geometry.MultiLineString([coords, repeated], unique=True).wkt
+        == geometry.MultiLineString([coords]).wkt
+    )
+    assert (
+        geometry.MultiLineString([repeated, coords], unique=True).wkt
+        == geometry.MultiLineString([coords]).wkt
+    )
