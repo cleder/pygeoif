@@ -107,7 +107,7 @@ FeatureCollection
 - GeoJSON-like interoperability via `__geo_interface__`, `shape()`, and `mapping()`.
 - WKT parsing and formatting through `from_wkt()` and `.wkt`.
 - 2D or 3D coercion with `force_2d()` and `force_3d()`.
-- Polygon ring orientation helpers backed by `signed_area()`.
+- Polygon ring orientation helpers backed by `ring_direction()`.
 - Optional Hypothesis strategies in `pygeoif.hypothesis.strategies`.
 
 ## Where To Next

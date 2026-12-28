@@ -27,6 +27,7 @@ ring_direction(coords: LineType) -> float
 
 Returns a number with the sign of the exact area of a ring: positive for counter-clockwise, negative for clockwise and `0` for neither.
 `signed_area` can lose the sign to rounding, so use this when only the direction matters, as `LinearRing.is_ccw` and `orient` do.
+The ring must be closed, and if its coordinates have no exact conversion, the rounded area is returned.
 
 ### `centroid`
 

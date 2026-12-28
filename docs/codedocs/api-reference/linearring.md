@@ -24,7 +24,7 @@ LinearRing(coordinates: LineType) -> None
 |---|---|---|
 | `coords` | `LineType` | Closed coordinate sequence. |
 | `centroid` | `Optional[Point]` | 2D centroid of the ring, or `None` for degenerate rings. |
-| `is_ccw` | `bool` | True when `signed_area(coords) >= 0`. |
+| `is_ccw` | `bool` | True when `ring_direction(coords) >= 0`. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | XY extent inherited from `LineString`. |
 | `wkt` | `str` | WKT representation using `LINEARRING`. |
 

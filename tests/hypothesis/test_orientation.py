@@ -59,8 +59,8 @@ def test_hull_of_a_near_line_is_exact(points) -> None:
     hull = convex_hull(points)
 
     assert len(hull) == (4 if area else 2)
-    if area:
-        assert _exact_area(list(hull)) > 0
+    # a hull which is a line has no area
+    assert _sign(_exact_area(list(hull))) == bool(area)
 
 
 @given(st.sampled_from([1e-200, 2.0**-600, 1.0]))
@@ -121,9 +121,6 @@ class Scalar:
 
     def __truediv__(self, other):
         return self.value / other
-
-    def __abs__(self):
-        return Scalar(abs(self.value))
 
 
 # ruff: enable[D105, D107, ANN204]

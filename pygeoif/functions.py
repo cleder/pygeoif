@@ -402,20 +402,31 @@ def _monotone_chain(points: list[Point2D]) -> list[Point2D] | tuple[Point2D, ...
     return cast("tuple[Point2D, ...]", dedupe(upper + lower))
 
 
+def _is_float_arithmetic(types: set[object], values: tuple[float, ...]) -> bool:
+    """Check that the area is rounded as floats are, so its error is known."""
+    if types == {float}:
+        return True
+    return types == {float, int} and _safe_as_float(values)
+
+
+def _rounding_bound(xs: list[float], ys: list[float]) -> float:
+    """Return how far twice the rounded area can be from the exact one."""
+    x0, y0 = xs[0], ys[0]
+    size = 2 * max(abs(y - y0) for y in ys) * sum(abs(x - x0) for x in xs)
+    # each term is rounded three times and the sum once for every term
+    return (len(xs) + 4) * float_info.epsilon * size + float_info.min
+
+
 def _is_beyond_rounding(coords: LineType, area: float) -> bool:
     """Check that rounding can not have changed the sign of the area."""
     xs = [coord[0] for coord in coords]
     ys = [coord[1] for coord in coords]
-    types = {*map(type, xs), *map(type, ys)}
+    types: set[object] = {*map(type, xs), *map(type, ys)}
     if types == {int}:
         return True
-    if types != {float} and not (types == {float, int} and _safe_as_float((*xs, *ys))):
+    if not _is_float_arithmetic(types, (*xs, *ys)):
         return False
-    x0, y0 = xs[0], ys[0]
-    size = 2 * max(abs(y - y0) for y in ys) * sum(abs(x - x0) for x in xs)
-    # each term is rounded three times and the sum once for every term
-    error = (len(coords) + 4) * float_info.epsilon * size + float_info.min
-    return bool(abs(2 * area) > error)
+    return bool(abs(2 * area) > _rounding_bound(xs, ys))
 
 
 def ring_direction(coords: LineType) -> float:
@@ -549,5 +560,6 @@ __all__ = [
     "dedupe",
     "move_coordinate",
     "move_coordinates",
+    "ring_direction",
     "signed_area",
 ]
