@@ -439,3 +439,26 @@ def test_unique_lines_and_rings_given_as_iterators_keep_their_coordinates() -> N
     assert lines.wkt == "MULTILINESTRING ((0 0, 1 0, 1 1))"
     assert polygons.wkt == "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))"
     assert holed.wkt == geometry.MultiPolygon([(RING, [hole])]).wkt
+
+
+def test_foreign_polygon_with_one_shot_interiors_keeps_its_holes() -> None:
+    """A foreign polygon whose interiors are an iterator must keep them with unique=True."""
+
+    class Ring:
+        def __init__(self, coords: object) -> None:
+            self.coords = coords
+
+    class ForeignPolygon:
+        geom_type = "Polygon"
+
+        def __init__(self, shell: object, holes: list[object]) -> None:
+            self.exterior = Ring(shell)
+            self.interiors = iter(Ring(hole) for hole in holes)
+
+    hole = [(2, 1), (3, 1), (3, 2)]
+    holed = geometry.MultiPolygon(
+        [ForeignPolygon(tuple(RING), [tuple(hole)])],
+        unique=True,
+    )
+
+    assert holed.wkt == geometry.MultiPolygon([(RING, [hole])]).wkt
