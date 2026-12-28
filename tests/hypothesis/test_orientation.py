@@ -59,8 +59,8 @@ def test_hull_of_a_near_line_is_exact(points) -> None:
     hull = convex_hull(points)
 
     assert len(hull) == (4 if area else 2)
-    # a hull which is a line has no area
-    assert _sign(_exact_area(list(hull))) == bool(area)
+    # closed, as a hull which is a line is only its two ends, and has no area
+    assert _sign(_exact_area([*hull, hull[0]])) == bool(area)
 
 
 @given(st.sampled_from([1e-200, 2.0**-600, 1.0]))
