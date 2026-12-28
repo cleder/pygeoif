@@ -4,7 +4,6 @@
 
 - `convex_hull` is faster for collinear and gridded points, which the fix for #453 had made slower (#473).
 - fix `is_ccw` and `orient` getting the direction of a ring wrong when its area is lost to rounding, such as for very small or nearly degenerate rings.
-  `signed_area` has the sign of the exact area, so it returns `0.0` for collinear points, and the smallest float, with its sign, for an area too small to hold.
 - `MultiPoint`, `MultiLineString` and `MultiPolygon` no longer keep empty members, as `GeometryCollection` does not, so `len()` matches the number of `geoms`.
   `len()` no longer counts empty members, so `unique=True` keeps none of them instead of one, the repr of a `MultiLineString` no longer shows them, and `has_z` of a collection with only empty members is `None` instead of `False`.
   A `MultiPoint` of values which are not numbers, such as `[("a", "b")]`, raises `TypeError` when it is built instead of when its points are read.

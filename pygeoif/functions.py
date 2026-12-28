@@ -76,36 +76,12 @@ def _relative_coordinates(
     )
 
 
-def _shoelace(xs: list[Any], ys: list[Any]) -> tuple[Any, Any]:
-    """
-    Return twice the signed area, and the size of the terms which make it up.
-
-    The size bounds how much of the area can be lost to rounding.
-    """
+def _shoelace(xs: list[float], ys: list[float]) -> float:
+    """Return twice the signed area of a ring, given relative to its first vertex."""
     n = len(xs)
     xs = [*xs, xs[1]]  # pragma: no mutate
     ys = [*ys, ys[1]]  # pragma: no mutate
-    area = sum(xs[i] * (ys[i + 1] - ys[i - 1]) for i in range(1, n))
-    size = 2 * max(map(abs, ys)) * sum(map(abs, xs))
-    return area, size
-
-
-def _exact_signed_area(values: tuple[float, ...]) -> float:
-    """
-    Return the signed area of a ring given as x, y, x, y, ... without rounding.
-
-    An area which is too small or too large for a float keeps its sign.
-    """
-    scale, scaled = _integer_coordinates(*values)
-    xs, ys = scaled[::2], scaled[1::2]
-    area, _ = _shoelace([x - xs[0] for x in xs], [y - ys[0] for y in ys])
-    if not area:
-        return 0.0
-    try:
-        size = abs(area) / (2 * scale * scale)
-    except OverflowError:
-        size = math.inf
-    return math.copysign(size or math.ulp(0.0), 1 if area > 0 else -1)
+    return sum(xs[i] * (ys[i + 1] - ys[i - 1]) for i in range(1, n))
 
 
 def signed_area(coords: LineType) -> float:
@@ -114,20 +90,11 @@ def signed_area(coords: LineType) -> float:
 
     Linear time algorithm: http://www.cgafaq.info/wiki/Polygon_Area.
     A value >= 0 indicates a counter-clockwise oriented ring.
-    The sign is that of the exact area, even where rounding would lose it.
     """
     if len(coords) < 3:  # noqa: PLR2004
         return 0.0
-    points = [(_widened(c[0]), _widened(c[1])) for c in coords]
-    xs, ys, _ = _relative_coordinates(cast("LineType", points))
-    area, size = _shoelace(xs, ys)
-    # each term is rounded three times and the sum once for every term
-    error = (len(points) + 4) * float_info.epsilon * size + float_info.min
-    values = tuple(value for point in points for value in point)
-    trusted = type(area) is float and abs(area) > error and _safe_as_float(values)
-    if not trusted and _all_finite(values) and not _has_decimal(values):
-        return _exact_signed_area(values)
-    return cast("float", area / 2.0)
+    xs, ys, _ = _relative_coordinates(coords)
+    return _shoelace(xs, ys) / 2.0
 
 
 def centroid(coords: LineType) -> tuple[Point2D, float]:
@@ -188,35 +155,32 @@ def _integer_ratio(value: float) -> tuple[int, int]:
         return index(cast("SupportsIndex", value)), 1
 
 
-def _integer_coordinates(*values: float) -> tuple[int, list[int]]:
-    """Scale finite coordinates to a common denominator, which is returned first."""
+def _integer_coordinates(*values: float) -> tuple[int, ...]:
+    """Scale finite coordinates to a common denominator."""
     ratios = [_integer_ratio(v) for v in values]
     scale = math.lcm(*(d for _, d in ratios))
-    return scale, [n * (scale // d) for n, d in ratios]
+    return tuple(n * (scale // d) for n, d in ratios)
 
 
 def _is_constant_axis(a: float, b: float, c: float) -> bool:
-    """Check for a constant and finite axis using only exact native comparisons."""
+    """Check for a constant axis using only exact native comparisons."""
     # Other scalars may compare equal after a lossy conversion to float.
-    return (
-        a == b == c
-        and -math.inf < a < math.inf
-        and {type(a), type(b), type(c)} <= {float, int}
-    )
+    return all(type(v) in (float, int) for v in (a, b, c)) and a == b == c
 
 
-def _has_decimal(values: Iterable[float]) -> bool:
-    """Check for Decimals, which need their own arithmetic."""
-    return any(isinstance(v, Decimal) for v in values)
+def _exact_factor(a: float, b: float) -> float | None:
+    """
+    Return a - b if it can be used in an exact product, otherwise None.
 
-
-def _difference(a: float, b: float) -> float | None:
-    """Return a - b if it can be calculated without rounding, otherwise None."""
+    The difference must not be rounded, and it must be in a range where the
+    error of its products can be held by a float.
+    """
     result = a - b
     b_virtual = a - result
     a_virtual = result + b_virtual
     lost = (a - a_virtual) + (b_virtual - b)
-    return result if lost == 0 else None
+    in_range = result == 0 or _SMALLEST_FACTOR < abs(result) < _LARGEST_FACTOR
+    return result if lost == 0 and in_range else None
 
 
 def _product_error(a: float, b: float, product: float) -> float:
@@ -240,16 +204,13 @@ def _float_orientation(values: tuple[float, ...]) -> int | None:
     """
     px, py, qx, qy, rx, ry = values
     factors = (
-        _difference(qy, py),
-        _difference(rx, qx),
-        _difference(qx, px),
-        _difference(ry, qy),
+        _exact_factor(qy, py),
+        _exact_factor(rx, qx),
+        _exact_factor(qx, px),
+        _exact_factor(ry, qy),
     )
-    for factor in factors:
-        if factor is None or not (
-            factor == 0 or _SMALLEST_FACTOR < abs(factor) < _LARGEST_FACTOR
-        ):
-            return None
+    if None in factors:
+        return None
     a, b, c, d = cast("tuple[float, float, float, float]", factors)
     left, right = a * b, c * d
     if left != right:
@@ -258,6 +219,17 @@ def _float_orientation(values: tuple[float, ...]) -> int | None:
     left_error = _product_error(a, b, left)
     right_error = _product_error(c, d, right)
     return (left_error > right_error) - (left_error < right_error)
+
+
+def _quick_orientation(values: tuple[float, ...]) -> int | None:
+    """Return the sign of a turn of finite floats if it is cheap to find."""
+    # an infinite or NaN value makes the sum not finite
+    if set(map(type, values)) != {float} or not math.isfinite(sum(values)):
+        return None
+    px, py, qx, qy, rx, ry = values
+    if px == qx == rx or py == qy == ry:
+        return 0
+    return _float_orientation(values)
 
 
 def _decimal_orientation(values: tuple[float, ...]) -> int:
@@ -282,9 +254,11 @@ def _decimal_orientation(values: tuple[float, ...]) -> int:
 
 def _exact_orientation(values: tuple[float, ...]) -> int:
     """Recompute the sign from the original values when subtraction can overflow."""
-    if _has_decimal(values):
+    if _is_constant_axis(*values[::2]) or _is_constant_axis(*values[1::2]):
+        return 0
+    if any(isinstance(v, Decimal) for v in values):
         return _decimal_orientation(values)
-    px, py, qx, qy, rx, ry = _integer_coordinates(*values)[1]
+    px, py, qx, qy, rx, ry = _integer_coordinates(*values)
     exact = (qy - py) * (rx - qx) - (qx - px) * (ry - qy)
     return (exact > 0) - (exact < 0)
 
@@ -317,13 +291,9 @@ def _all_finite(values: tuple[float, ...]) -> bool:
 
 def _fallback_orientation(values: tuple[float, ...], turn: float) -> float:
     """Use the exact sign if the values allow it, otherwise keep the rounded turn."""
-    px, py, qx, qy, rx, ry = values
-    if _is_constant_axis(px, qx, rx) or _is_constant_axis(py, qy, ry):
-        return 0
-    if set(map(type, values)) == {float}:
-        sign = _float_orientation(values)
-        if sign is not None:
-            return sign
+    sign = _quick_orientation(values)
+    if sign is not None:
+        return sign
     try:
         if not _all_finite(values):
             return turn
@@ -430,6 +400,47 @@ def _monotone_chain(points: list[Point2D]) -> list[Point2D] | tuple[Point2D, ...
         return upper
     # Remove duplicate points (at the end of upper and beginning of lower)
     return cast("tuple[Point2D, ...]", dedupe(upper + lower))
+
+
+def _is_beyond_rounding(coords: LineType, area: float) -> bool:
+    """Check that rounding can not have changed the sign of the area."""
+    xs = [coord[0] for coord in coords]
+    ys = [coord[1] for coord in coords]
+    types = {*map(type, xs), *map(type, ys)}
+    if types == {int}:
+        return True
+    if types != {float} and not (types == {float, int} and _safe_as_float((*xs, *ys))):
+        return False
+    x0, y0 = xs[0], ys[0]
+    size = 2 * max(abs(y - y0) for y in ys) * sum(abs(x - x0) for x in xs)
+    # each term is rounded three times and the sum once for every term
+    error = (len(coords) + 4) * float_info.epsilon * size + float_info.min
+    return bool(abs(2 * area) > error)
+
+
+def ring_direction(coords: LineType) -> float:
+    """
+    Return a number with the sign of the exact signed area of a ring.
+
+    Positive is counter-clockwise, negative is clockwise and 0 is neither.
+    Unlike signed_area, this is correct where rounding would lose the area.
+    If there is no exact conversion for the coordinates, the rounded area is
+    returned.
+    """
+    area = signed_area(coords)
+    try:
+        if len(coords) < 3 or _is_beyond_rounding(coords, area):  # noqa: PLR2004
+            return area
+        values = tuple(_widened(v) for coord in coords for v in coord[:2])
+        if not _all_finite(values):
+            return area
+        ints = _integer_coordinates(*values)
+    except (TypeError, OverflowError):
+        return area
+    points = cast("LineType", list(zip(ints[::2], ints[1::2], strict=True)))
+    xs, ys, _ = _relative_coordinates(points)
+    twice = _shoelace(xs, ys)
+    return (twice > 0) - (twice < 0)
 
 
 def compare_coordinates(

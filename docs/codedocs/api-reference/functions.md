@@ -6,7 +6,7 @@ description: "Reference for the low-level geometry algorithms and comparison hel
 `pygeoif.functions` contains the reusable geometry algorithms used throughout the package.
 These are public helpers, even though most applications consume them indirectly through geometry properties or factory helpers.
 
-Import path: `from pygeoif.functions import centroid, compare_coordinates, compare_geo_interface, convex_hull, dedupe, move_coordinate, move_coordinates, signed_area`
+Import path: `from pygeoif.functions import centroid, compare_coordinates, compare_geo_interface, convex_hull, dedupe, move_coordinate, move_coordinates, ring_direction, signed_area`
 
 ## Public Functions
 
@@ -18,6 +18,15 @@ signed_area(coords: LineType) -> float
 
 Returns the signed area of a ring using an XY shoelace-style algorithm.
 Values greater than or equal to zero indicate counter-clockwise winding.
+
+### `ring_direction`
+
+```python
+ring_direction(coords: LineType) -> float
+```
+
+Returns a number with the sign of the exact area of a ring: positive for counter-clockwise, negative for clockwise and `0` for neither.
+`signed_area` can lose the sign to rounding, so use this when only the direction matters, as `LinearRing.is_ccw` and `orient` do.
 
 ### `centroid`
 

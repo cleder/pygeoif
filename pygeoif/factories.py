@@ -27,7 +27,7 @@ from typing import cast
 from pygeoif.coordinates import num
 from pygeoif.exceptions import DimensionError
 from pygeoif.exceptions import WKTParserError
-from pygeoif.functions import signed_area
+from pygeoif.functions import ring_direction
 from pygeoif.geometry import Geometry
 from pygeoif.geometry import GeometryCollection
 from pygeoif.geometry import LinearRing
@@ -62,7 +62,7 @@ _TYPE_TAG: Pattern[str] = re.compile(
 
 def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
     s = 1.0 if ccw else -1.0
-    return ring if signed_area(ring) / s >= 0 else ring[::-1]
+    return ring if ring_direction(ring) / s >= 0 else ring[::-1]
 
 
 def orient(polygon: Polygon, ccw: bool = True) -> Polygon:  # noqa: FBT001, FBT002
