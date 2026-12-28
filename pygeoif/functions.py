@@ -206,6 +206,17 @@ def _finite_coordinate(value: float | Decimal) -> bool:
     return isinstance(value, Rational) or math.isfinite(value)
 
 
+def _fallback_orientation(values: tuple[float, ...], turn: float) -> float:
+    """Use the exact sign if the values allow it, otherwise keep the rounded turn."""
+    try:
+        if not all(_finite_coordinate(v) for v in values):
+            return turn
+        return _exact_orientation(values)
+    except TypeError:
+        # A custom scalar may support arithmetic but no exact conversion.
+        return turn
+
+
 def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
     """
     Calculate orientation of three points (p, q, r).
@@ -237,13 +248,7 @@ def _orientation(p: Point2D, q: Point2D, r: Point2D) -> float:
         if not all(_finite_coordinate(v) for v in values):
             raise
         turn = math.nan
-    try:
-        if not all(_finite_coordinate(v) for v in values):
-            return turn
-        return _exact_orientation(values)
-    except TypeError:
-        # A custom scalar may support arithmetic but no exact conversion.
-        return turn
+    return _fallback_orientation(values, turn)
 
 
 def _widened(value: Any) -> float:  # noqa: ANN401
