@@ -51,6 +51,28 @@ jobs:
         run: >-
           pytest tests --hypothesis-profile=ci
 
+  shapely-conformance:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.14']
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          uv pip install --upgrade pip
+          uv pip install --upgrade -e ".[conformance]"
+      - name: Test conformance with Shapely
+        run: |
+          python -c "import shapely; print(shapely.__version__)"
+          pytest tests/test_shapely_conformance.py
+
   test-coverage:
     runs-on: ubuntu-latest
     strategy:
@@ -67,7 +89,7 @@ jobs:
       - name: Install dependencies
         run: |
           uv pip install --upgrade pip
-          uv pip install -e ".[tests]"
+          uv pip install -e ".[conformance]"
       - name: Test with pytest including hypothesis tests and coverage
         run: >-
           pytest tests
@@ -200,7 +222,7 @@ jobs:
         github.event_name == 'push' &&
         github.repository == 'cleder/pygeoif' &&
         startsWith(github.ref, 'refs/tags')
-    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests]
+    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests, shapely-conformance]
     name: Test install on TestPyPI
     runs-on: ubuntu-latest
     environment: test-release
@@ -223,7 +245,7 @@ jobs:
       github.event_name == 'push' &&
       github.repository == 'cleder/pygeoif' &&
       github.ref == 'refs/heads/main'
-    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests]
+    needs: [build-and-check-package, pypy, test-coverage, hypothesis-tests, cpython, static-tests, graalpy, doc-tests, shapely-conformance]
     name: Publish to PyPI
     runs-on: ubuntu-latest
     environment: release

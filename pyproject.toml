@@ -53,9 +53,15 @@ complexity = [
     "lizard",
     "radon",
 ]
+conformance = [
+    "pygeoif[tests]",
+    "pytest>=8.4",
+    "shapely>=2.1",
+]
 dev = [
     "pre-commit",
     "pygeoif[complexity]",
+    "pygeoif[conformance]",
     "pygeoif[linting]",
     "pygeoif[mutation]",
     "pygeoif[tests]",
