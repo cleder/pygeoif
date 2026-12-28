@@ -15,6 +15,7 @@ import pytest
 import pygeoif
 from pygeoif.exceptions import WKTParserError
 
+pytest.importorskip("pytest", minversion="8.4")  # for RaisesExc in xfail
 shapely = pytest.importorskip("shapely", minversion="2.1")
 
 SHELL = ((0.25, 0.25), (4.25, 0.25), (0.25, 4.25), (0.25, 0.25))
