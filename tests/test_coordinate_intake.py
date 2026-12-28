@@ -442,7 +442,7 @@ def test_unique_lines_and_rings_given_as_iterators_keep_their_coordinates() -> N
 
 
 def test_foreign_polygon_with_one_shot_interiors_keeps_its_holes() -> None:
-    """A foreign polygon whose interiors are an iterator must keep them with unique=True."""
+    """A foreign polygon with iterator interiors must keep them with unique=True."""
 
     class Ring:
         def __init__(self, coords: object) -> None:
