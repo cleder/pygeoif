@@ -45,6 +45,7 @@ from pygeoif.functions import centroid
 from pygeoif.functions import compare_coordinates
 from pygeoif.functions import compare_geo_interface
 from pygeoif.functions import convex_hull
+from pygeoif.functions import ring_direction
 from pygeoif.functions import signed_area
 from pygeoif.types import Bounds
 from pygeoif.types import GeoCollectionInterface
@@ -558,7 +559,7 @@ class LinearRing(LineString):
     @property
     def is_ccw(self) -> bool:
         """Return True if the ring is oriented counter clock-wise."""
-        return signed_area(self.coords) >= 0
+        return ring_direction(self.coords) >= 0
 
 
 class Polygon(_Geometry):

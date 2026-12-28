@@ -98,7 +98,7 @@ You construct values, derive alternate views of those values, and pass them into
 ## How The Pieces Fit Together
 
 If you create a `Polygon`, `geometry.py` stores its exterior and interior rings as `LinearRing` instances.
-If you call `orient()`, `factories.py` reads the exterior and interior coordinates, uses `signed_area()` from `functions.py` to decide whether a reversal is needed, and returns a new `Polygon`.
+If you call `orient()`, `factories.py` reads the exterior and interior coordinates, uses `ring_direction()` from `functions.py` to decide whether a reversal is needed, and returns a new `Polygon`.
 If you then wrap that polygon in a `Feature`, `feature.py` simply assembles the geometry’s existing `__geo_interface__` and bounds into a GeoJSON Feature mapping.
 
 That pattern shows up everywhere in `pygeoif`: small immutable objects, thin conversion helpers, and algorithm utilities shared across the package.
