@@ -132,3 +132,9 @@ def test_multi_polygons_strategy(data: st.DataObject) -> None:
         result = data.draw(multi_polygons(max_polygons=1, max_points=4, has_z=False))
         (member,) = result.geoms
         assert isinstance(member, geometry.Polygon)
+
+
+def test_public_accessors_are_kept() -> None:
+    assert LINE_Z.geoms == (geometry.Point(0, 0, 1), geometry.Point(1, 2, 3))
+    assert POLYGON.coords == (POLYGON.exterior.coords, ((*HOLE, HOLE[0]),))
+    assert len(MULTI_POINT) == 2
