@@ -158,7 +158,8 @@ def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
 def _materialised(value: _T) -> _T:
     """Read a one-shot iterator once, so that its key and its geometry both see it."""
     if isinstance(value, Iterator):
-        return cast("_T", list(value))
+        # Copy each point: an iterator may reuse one mutable list for every point.
+        return cast("_T", [list(p) if isinstance(p, list) else p for p in value])
     return value
 
 
