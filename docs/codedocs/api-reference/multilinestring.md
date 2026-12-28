@@ -17,7 +17,7 @@ MultiLineString(lines: Sequence[LineType], unique: bool = False) -> None
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `lines` | `Sequence[LineType]` | — | Coordinate sequences used to build the member line strings. |
-| `unique` | `bool` | `False` | Deduplicates lines using a set conversion. Ordering is not preserved. |
+| `unique` | `bool` | `False` | Removes duplicate lines, keeping the first of each in the original order. |
 
 ## Public API
 
@@ -65,7 +65,8 @@ print(multi.__geo_interface__)
 
 ## Notes
 
-- Deduplication with `unique=True` converts each line to a tuple and may reorder the result.
+- `unique=True` compares the lines as they are built and keeps the first of each in the original order.
+  All empty lines count as equal.
 - The class aggregates hull input by yielding points from each member line.
 - The public surface is intentionally small because `_MultiGeometry` provides most collection behavior.
 

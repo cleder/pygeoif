@@ -17,7 +17,7 @@ MultiPolygon(polygons: Sequence[PolygonType], unique: bool = False) -> None
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `polygons` | `Sequence[PolygonType]` | — | Polygon coordinate tuples in `(shell, holes?)` form. |
-| `unique` | `bool` | `False` | Deduplicates polygons using a set conversion, losing order. |
+| `unique` | `bool` | `False` | Removes duplicate polygons, keeping the first of each in the original order. |
 
 ## Public API
 
@@ -71,7 +71,8 @@ print(multi.__geo_interface__)
 ## Notes
 
 - The class does not validate overlap between member polygons even though overlapping members are semantically invalid in many GIS contexts.
-- `unique=True` uses set semantics and should only be used when ordering is irrelevant.
+- `unique=True` compares the polygons as they are built, ignoring empty holes, and keeps the first of each in the original order.
+  All empty polygons count as equal.
 - Hull calculations flatten all polygon hull points from member geometries.
 
 ## Related API
