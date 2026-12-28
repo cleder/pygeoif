@@ -18,16 +18,11 @@
 # file deepcode ignore inconsistent~equality: Python 3 only
 """Features."""
 
-import math
 from collections.abc import Generator
-from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence
-from collections.abc import Sized
-from typing import TYPE_CHECKING
 from typing import Any
-from typing import TypeGuard
 from typing import cast
 
 from pygeoif.functions import compare_geo_interface
@@ -37,18 +32,6 @@ from pygeoif.types import Bounds
 from pygeoif.types import GeoFeatureCollectionInterface
 from pygeoif.types import GeoFeatureInterface
 
-if TYPE_CHECKING:
-    from pygeoif.types import GeoCollectionInterface
-    from pygeoif.types import GeoInterface
-
-
-def _external_interface(other: object) -> object:
-    """Treat a missing key in an external geo interface as a failed match."""
-    try:
-        return getattr(other, "__geo_interface__", None)
-    except KeyError:
-        return None
-
 
 def feature_geo_interface_equals(
     my_interface: GeoFeatureInterface,
@@ -57,7 +40,7 @@ def feature_geo_interface_equals(
     """Check if my interface is the same as the other interface."""
     my_geometry = my_interface.get("geometry")
     other_geometry = other_interface.get("geometry")
-    if my_geometry is None or not isinstance(other_geometry, Mapping):
+    if my_geometry is None or other_geometry is None:
         return False
     return all(
         [
@@ -72,28 +55,6 @@ def feature_geo_interface_equals(
 def _is_empty(geometry: object) -> bool:
     """Check for an empty geometry, others without is_empty are not empty."""
     return bool(getattr(geometry, "is_empty", False))
-
-
-def _geometries_equal(
-    left: Geometry | GeometryCollection,
-    right: Geometry | GeometryCollection,
-) -> bool:
-    """Compare geometry interfaces without requiring a custom equality operator."""
-    if _is_empty(left) or _is_empty(right):
-        return False
-    first = _external_interface(left)
-    second = _external_interface(right)
-    if not isinstance(first, Mapping) or not isinstance(second, Mapping):
-        return False
-    return compare_geo_interface(
-        cast("GeoInterface | GeoCollectionInterface", first),
-        cast("GeoInterface | GeoCollectionInterface", second),
-    )
-
-
-def _is_plain_feature(value: object) -> TypeGuard["Feature"]:
-    """Exclude subclasses that may export additional properties."""
-    return type(value) is Feature
 
 
 class Feature:
@@ -132,14 +93,14 @@ class Feature:
         self._feature_id = feature_id
 
     def __eq__(self, other: object) -> bool:
-        """Compare features by id, properties and geometry."""
-        if _is_plain_feature(self) and _is_plain_feature(other):
-            return (
-                self.id == other.id
-                and self.properties == other.properties
-                and _geometries_equal(self.geometry, other.geometry)
-            )
-        return _matches_external_feature(self, _external_interface(other))
+        """Check if the geointerfaces are equal."""
+        geo_interface = getattr(other, "__geo_interface__", None)
+        if not isinstance(geo_interface, Mapping) or not geo_interface.get("geometry"):
+            return False
+        return feature_geo_interface_equals(
+            my_interface=self.__geo_interface__,
+            other_interface=cast("GeoFeatureInterface", geo_interface),
+        )
 
     def __repr__(self) -> str:
         """Return the representation."""
@@ -184,16 +145,6 @@ class Feature:
         return geo_interface
 
 
-def _matches_external_feature(member: Feature, interface: object) -> bool:
-    """Check an external feature, including members of a feature collection."""
-    if not isinstance(interface, Mapping):
-        return False
-    return feature_geo_interface_equals(
-        my_interface=member.__geo_interface__,
-        other_interface=cast("GeoFeatureInterface", interface),
-    )
-
-
 class FeatureCollection:
     """
     A heterogenous collection of Features.
@@ -231,28 +182,14 @@ class FeatureCollection:
         self._features = tuple(features)
 
     def __eq__(self, other: object) -> bool:
-        """Compare corresponding features in order."""
-        if isinstance(other, FeatureCollection):
-            return len(self) == len(other) and all(
-                mine == theirs for mine, theirs in zip(self, other, strict=True)
-            )
-        return self._equals_geo_interface(_external_interface(other))
-
-    def _equals_geo_interface(self, interface: object) -> bool:
-        """Compare the collection with an external geo interface."""
-        if (
-            not isinstance(interface, Mapping)
-            or interface.get("type") != "FeatureCollection"
-        ):
+        """Check if the geointerfaces are equal."""
+        if not self._check_interface(other):
             return False
-        features = interface.get("features")
-        if not isinstance(features, Sized) or not isinstance(features, Iterable):
-            return False
-        if isinstance(features, (str, bytes, Mapping)) or len(self) != len(features):
-            return False
+        features = self.__geo_interface__["features"]
+        other_features = cast("Any", other).__geo_interface__.get("features", [])
         return all(
-            _matches_external_feature(mine, theirs)
-            for mine, theirs in zip(self, features, strict=True)
+            feature_geo_interface_equals(my_interface=mine, other_interface=o)
+            for mine, o in zip(features, other_features, strict=True)
         )
 
     def __len__(self) -> int:
@@ -274,19 +211,25 @@ class FeatureCollection:
 
     @property
     def bounds(self) -> Bounds | tuple[()]:
-        """Return the bounds of non-empty members, or () if there are none."""
-        # Empty external geometries may report four NaNs instead of ().
-        bounds = [
-            box
-            for feature in self
+        """
+        Return the X-Y bounding box of the non-empty geometries.
+
+        An empty tuple is returned if there are none.
+        """
+        boxes = [
+            feature.geometry.bounds
+            for feature in self._features
             if not _is_empty(feature.geometry)
-            and (box := tuple(feature.geometry.bounds))
-            and not all(isinstance(value, float) and math.isnan(value) for value in box)
         ]
-        if not bounds:
+        if not boxes:
             return ()
-        min_x, min_y, max_x, max_y = zip(*bounds, strict=True)
-        return min(min_x), min(min_y), max(max_x), max(max_y)
+        geom_bounds = list(zip(*boxes, strict=True))
+        return (
+            min(geom_bounds[0]),
+            min(geom_bounds[1]),
+            max(geom_bounds[2]),
+            max(geom_bounds[3]),
+        )
 
     @property
     def __geo_interface__(self) -> GeoFeatureCollectionInterface:
@@ -300,6 +243,16 @@ class FeatureCollection:
             "bbox": bounds,
             "features": features,
         }
+
+    def _check_interface(self, other: object) -> bool:
+        geo_interface = getattr(other, "__geo_interface__", None)
+        if not isinstance(geo_interface, Mapping) or "features" not in geo_interface:
+            return False
+        return self.__geo_interface__["type"] == geo_interface.get("type") and len(
+            self.__geo_interface__["features"],
+        ) == len(
+            geo_interface["features"],
+        )
 
 
 __all__ = [

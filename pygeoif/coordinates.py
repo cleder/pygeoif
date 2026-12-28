@@ -137,8 +137,9 @@ def _unique_by(items: Iterable[_T], key: Callable[[_T], Hashable]) -> list[_T]:
     return list(unique.values())
 
 
-def _line_key(line: LineInputType) -> tuple[PointType, ...]:
-    return tuple(_normalised(line))
+def _line_key(line: LineInputType) -> Hashable:
+    # tuple() of each point, as points such as arrays are not hashable
+    return tuple(map(tuple, cast("LineType", _normalised(line))))
 
 
 def _ring_key(ring: LineInputType) -> Hashable:
@@ -152,12 +153,37 @@ def _ring_key(ring: LineInputType) -> Hashable:
 
 def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
     """Remove duplicate points, keeping the order of first appearance."""
-    return _unique_by(points, lambda point: tuple(normalise_point(point)))
+    # Copy lazily, so that only the unique points are kept.
+    return _unique_by(
+        cast("Iterable[PointInputType]", map(_copied, points)),
+        lambda point: tuple(normalise_point(point)),
+    )
+
+
+def _copied(point: object) -> object:
+    """
+    Copy the values of a point, as its source may reuse and overwrite it.
+
+    Points are returned as they are, so that empty ones can still be left out.
+    """
+    if isinstance(point, (str, bytes)) or _is_geometry(point, "Point"):
+        return point
+    return tuple(point) if isinstance(point, Iterable) else point
+
+
+def _snapshot(line: LineInputType) -> LineInputType:
+    """
+    Read a line once, so that its key and its geometry both see the same points.
+
+    The line may only be readable once, and it may yield the same list or array
+    again for every point, so the points are copied as they are read.
+    """
+    return cast("LineInputType", [_copied(point) for point in line])
 
 
 def unique_lines(lines: Sequence[LineInputType]) -> list[LineInputType]:
     """Remove duplicate lines, keeping the order of first appearance."""
-    return _unique_by(lines, _line_key)
+    return _unique_by(map(_snapshot, lines), _line_key)
 
 
 def polygon_rings(
@@ -174,22 +200,20 @@ def polygon_rings(
 
 def _polygon_key(polygon: PolygonInputType) -> Hashable:
     shell, holes = polygon_rings(polygon)
-    rings = (shell, *cast("Sequence[LineInputType]", holes or ()))
+    rings = (shell, *cast("Sequence[LineInputType]", holes))
     return tuple(map(_ring_key, rings))
 
 
-def _read_geometry(polygon: PolygonInputType) -> PolygonInputType:
-    """Read a Polygon object once, as its coords may be one-shot iterators."""
-    if not _is_geometry(polygon, "Polygon"):
-        return polygon
+def _read_polygon(polygon: PolygonInputType) -> PolygonInputType:
+    """Read the rings of a Polygon or a (shell, holes) sequence once."""
     shell, holes = polygon_rings(polygon)
-    rings = cast("Sequence[LineInputType]", holes)
+    hole_values = cast("Iterable[LineInputType]", holes or ())
     return cast(
         "PolygonInputType",
-        (list(shell), [list(hole) for hole in rings]),
+        (_snapshot(shell), [_snapshot(hole) for hole in hole_values]),
     )
 
 
 def unique_polygons(polygons: Sequence[PolygonInputType]) -> list[PolygonInputType]:
     """Remove duplicate polygons, keeping the order of first appearance."""
-    return _unique_by([_read_geometry(p) for p in polygons], _polygon_key)
+    return _unique_by(map(_read_polygon, polygons), _polygon_key)

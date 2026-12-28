@@ -19,6 +19,7 @@
 
 import math
 from collections.abc import Iterable
+from collections.abc import Iterator
 from itertools import groupby
 from itertools import zip_longest
 from numbers import Rational
@@ -203,47 +204,35 @@ def compare_coordinates(
 
 
 _Interface = GeoInterface | GeoCollectionInterface
-_Pair = tuple[_Interface, _Interface]
 
 
-def _match_geometry_pair(
-    left: _Interface,
-    right: _Interface,
-) -> Iterable[_Pair] | None:
-    """Return pairs still to compare, an empty tuple for a match or None on mismatch."""
-    if left["type"] != right["type"]:
-        return None
-    if left["type"] != "GeometryCollection":
-        match = compare_coordinates(
-            coords=left["coordinates"],
-            other=cast("GeoInterface", right)["coordinates"],
-        )
-        return () if match else None
-    members = left["geometries"]
-    others = cast("GeoCollectionInterface", right)["geometries"]
-    if len(members) != len(others):
-        return None
-    return zip(members, others, strict=True)
-
-
-def compare_geo_interface(first: _Interface, second: _Interface) -> bool:
-    """Compare corresponding geometries without recursing into collections."""
-    pending = [(first, second)]
-    seen: dict[tuple[int, int], _Pair] = {}
+def compare_geo_interface(
+    first: GeoInterface | GeoCollectionInterface,
+    second: GeoInterface | GeoCollectionInterface,
+) -> bool:
+    """Compare nested interfaces in member order without recursive calls."""
+    pending: list[Iterator[tuple[_Interface, _Interface]]] = [iter([(first, second)])]
     try:
         while pending:
-            left, right = pending.pop()
-            if left["type"] == "GeometryCollection":
-                key = (id(left), id(right))
-                if key in seen:
-                    continue
-                # Retain lazy mappings so their IDs cannot be reused.
-                seen[key] = (left, right)
-            children = _match_geometry_pair(left, right)
-            if children is None:
+            pair = next(pending[-1], None)
+            if pair is None:
+                pending.pop()
+                continue
+            left, right = pair
+            if left["type"] != right["type"]:
                 return False
-            pending.extend(children)
-    except (KeyError, TypeError):
+            if left["type"] == "GeometryCollection":
+                first_geometries = left["geometries"]
+                second_geometries = cast("GeoCollectionInterface", right)["geometries"]
+                if len(first_geometries) != len(second_geometries):
+                    return False
+                pending.append(zip(first_geometries, second_geometries, strict=True))
+            elif not compare_coordinates(
+                coords=left["coordinates"],
+                other=cast("GeoInterface", right)["coordinates"],
+            ):
+                return False
+    except KeyError:
         return False
     return True
 

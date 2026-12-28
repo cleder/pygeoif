@@ -14,11 +14,15 @@ These objects relate to the `__geo_interface__` concept directly because both se
 
 ## How It Works Internally
 
-`Feature.__geo_interface__` assembles a mapping with `type: "Feature"`, the geometry’s `bbox`, the geometry’s own `__geo_interface__`, and the properties dictionary.
+`Feature.__geo_interface__` exports the geometry, its bounding box and the feature properties.
+For an empty geometry it sets `geometry` to `None` and omits `bbox`.
 If `feature_id` is present it adds an `id` field.
-Equality delegates to `feature_geo_interface_equals()`, which compares the `id`, `type`, properties, nested geometry type, and nested coordinates using `compare_coordinates()` from `pygeoif/functions.py`.
+Feature equality compares the exported `id`, `type` and properties, then uses `compare_geo_interface()` to compare the geometries.
+Geometry collections are compared in order, preserving the grouping of members at every level.
+The comparison stops at the first difference and uses `compare_coordinates()` for the coordinates of each leaf.
+Building the geometry interface, comparing it and computing bounds use explicit stacks so deeply nested collections do not exhaust the Python call stack.
 
-`FeatureCollection` stores features as an immutable tuple, exposes iteration, and computes `.bounds` by zipping the bounds of every member geometry.
+`FeatureCollection` stores features as an immutable tuple, exposes iteration, and computes `.bounds` from non-empty member geometries.
 Its equality path first checks that the other object looks like a compatible collection and has the same number of features, then compares the protocol mapping of each feature in order.
 That order sensitivity matches how features are stored and serialized.
 
@@ -64,7 +68,7 @@ print(features.__geo_interface__["bbox"])
 
 <Callout type="warn">`Feature.properties` returns the stored dictionary directly, so the feature wrapper itself is not an immutable value object in the same sense as the geometry classes.
 If you mutate the properties mapping after construction, later `__geo_interface__` output reflects those changes.
-Also note that `FeatureCollection.bounds` assumes each feature geometry has bounds, so empty geometries are a poor fit for collection-wide extent calculations.</Callout>
+If no member has a geometry with an extent, `FeatureCollection.bounds` returns `()` and the exported collection has no `bbox`.</Callout>
 
 <Accordions>
 <Accordion title="Why Feature wraps only one geometry">

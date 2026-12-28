@@ -6,12 +6,8 @@ import random
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import NoReturn
-from weakref import WeakValueDictionary
 
 import pytest
-from hypothesis import example
-from hypothesis import given
-from hypothesis import strategies as st
 
 from pygeoif.functions import centroid
 from pygeoif.functions import compare_coordinates
@@ -517,39 +513,6 @@ def test_compare_geo_interface_extra_empty_point() -> None:
     second = {"type": "GeometryCollection", "geometries": (empty,)}
 
     assert not compare_geo_interface(first, second)
-
-
-@given(st.integers(3, 12), st.integers(-1000, 1000))
-@example(3, 1)
-def test_compare_lazy_collections(depth: int, x: int) -> None:
-    """Reusing a dead collection's ID must not hide a different point."""
-
-    class Collection(dict[str, object]):
-        def __init__(self, depth: int, x: int) -> None:
-            super().__init__(type="GeometryCollection")
-            self.depth = depth
-            self.x = x
-
-        def __missing__(self, key: str) -> tuple[dict[str, object]]:
-            assert key == "geometries"
-            if self.depth:
-                return (Collection(self.depth - 1, self.x),)
-            return ({"type": "Point", "coordinates": (self.x, 0)},)
-
-    # Reuse the first free ID instead of depending on the Python allocator.
-    live: WeakValueDictionary[int, Collection] = WeakValueDictionary()
-
-    def recycled_id(obj: Collection) -> int:
-        index = 0
-        while index in live and live[index] is not obj:
-            index += 1
-        live[index] = obj
-        return index
-
-    with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setattr("pygeoif.functions.id", recycled_id, raising=False)
-        assert not compare_geo_interface(Collection(depth, x), Collection(depth, x + 1))
-        assert compare_geo_interface(Collection(depth, x), Collection(depth, x))
 
 
 @pytest.mark.parametrize("geom_type", ["Point", "GeometryCollection"])

@@ -692,38 +692,6 @@ class Polygon(_Geometry):
         return self.exterior._prepare_hull()  # noqa: SLF001
 
 
-_Result = TypeVar("_Result")
-
-
-def _fold_collection(
-    geoms: Iterator[_Geometry],
-    expand: Callable[["GeometryCollection"], bool],
-    leaf: Callable[[_Geometry], _Result],
-    combine: Callable[[list[_Result]], _Result],
-) -> _Result:
-    """Combine children in order, treating collections with overrides as leaves."""
-    stack: list[tuple[Iterator[_Geometry], list[_Result]]] = [(geoms, [])]
-    while True:
-        children, results = stack[-1]
-        child = next(children, None)
-        if child is None:
-            result = combine(results)
-            stack.pop()
-            if not stack:
-                return result
-            stack[-1][1].append(result)
-        elif isinstance(child, GeometryCollection) and expand(child):
-            stack.append((child.geoms, []))
-        else:
-            results.append(leaf(child))
-
-
-def _combined_bounds(bounds: list[Bounds]) -> Bounds:
-    """Return the envelope of non-empty members."""
-    min_x, min_y, max_x, max_y = zip(*bounds, strict=True)
-    return min(min_x), min(min_y), max(max_x), max(max_y)
-
-
 class _MultiGeometry(_Geometry):
     """
     Heterogeneous collections of geometric objects.
@@ -766,21 +734,17 @@ class _MultiGeometry(_Geometry):
         """Return if collection is not empty and all its member are not empty."""
         return all(geom.is_empty for geom in self._geoms)
 
-    def _uses_default_bounds(self) -> bool:
-        """Only expand members if neither step of the bounds calculation changed."""
-        return (
-            type(self).bounds is _Geometry.bounds
-            and type(self)._get_bounds is _MultiGeometry._get_bounds  # noqa: SLF001
-        )
-
     @override
     def _get_bounds(self) -> Bounds:
-        """Return the X-Y bounding box without descending recursively."""
-        return _fold_collection(
-            self.geoms,
-            _MultiGeometry._uses_default_bounds,
-            lambda geom: cast("Bounds", geom.bounds),
-            _combined_bounds,
+        """Return the X-Y bounding box."""
+        geom_bounds = list(
+            zip(*(geom.bounds for geom in self.geoms), strict=True),
+        )
+        return (
+            min(geom_bounds[0]),
+            min(geom_bounds[1]),
+            max(geom_bounds[2]),
+            max(geom_bounds[3]),
         )
 
 
@@ -1095,6 +1059,9 @@ Geometry = (
 )
 
 
+_Part = TypeVar("_Part")
+
+
 class GeometryCollection(_MultiGeometry):
     """
     A heterogenous collection of geometries.
@@ -1142,23 +1109,48 @@ class GeometryCollection(_MultiGeometry):
     @property
     @override
     def is_empty(self) -> bool:
-        """Check retained members without recursing into nested collections."""
-        stack = [iter(self._geoms)]
-        while stack:
-            geom = next(stack[-1], None)
-            if geom is None:
-                stack.pop()
-            elif (
-                isinstance(geom, GeometryCollection)
-                and type(geom).is_empty is GeometryCollection.is_empty
-            ):
-                # The default truth test already discarded empty collections.
-                if type(geom).__bool__ is _Geometry.__bool__:
-                    return False
-                stack.append(iter(geom._geoms))  # noqa: SLF001
+        """Check the current members, including when nesting a collection."""
+        pending = list(reversed(self._geoms))
+        while pending:
+            geom = pending.pop()
+            if type(geom) is GeometryCollection:
+                pending.extend(reversed(geom._geoms))  # noqa: SLF001
             elif not geom.is_empty:
                 return False
         return True
+
+    def _fold(
+        self,
+        leaf: Callable[[_Geometry], _Part],
+        combine: Callable[[list[_Part]], _Part],
+    ) -> _Part:
+        """Combine each collection after its children, without recursive calls."""
+        stack: list[tuple[Iterator[_Geometry], list[_Part]]] = [(iter(self.geoms), [])]
+        while True:
+            members, parts = stack[-1]
+            member = next(members, None)
+            if member is None:
+                stack.pop()
+                if not stack:
+                    return combine(parts)
+                if parts:
+                    stack[-1][1].append(combine(parts))
+            elif type(member) is GeometryCollection:
+                # Visit plain collections once. Subclasses keep their own
+                # bounds, geoms and interface implementations.
+                stack.append((iter(member._geoms), []))  # noqa: SLF001
+            elif not member.is_empty:
+                parts.append(leaf(member))
+
+    @override
+    def _get_bounds(self) -> Bounds:
+        """Return the envelope of non-empty members."""
+
+        def envelope(boxes: list[Bounds]) -> Bounds:
+            left, bottom, right, top = zip(*boxes, strict=True)
+            return min(left), min(bottom), max(right), max(top)
+
+        return self._fold(lambda geom: cast("Bounds", geom.bounds), envelope)
 
     @override
     def __eq__(self, other: object) -> bool:
@@ -1208,22 +1200,16 @@ class GeometryCollection(_MultiGeometry):
     @property
     @override
     def __geo_interface__(self) -> GeoCollectionInterface:
-        """Build nested interfaces iteratively, preserving member order."""
-        default_interface = GeometryCollection.__geo_interface__
+        """Return the geo interface of the collection."""
 
-        def combine(
-            members: list[GeoInterface | GeoCollectionInterface],
+        def collection(
+            parts: list[GeoInterface | GeoCollectionInterface],
         ) -> GeoCollectionInterface:
-            return {"type": "GeometryCollection", "geometries": tuple(members)}
+            return {"type": "GeometryCollection", "geometries": tuple(parts)}
 
         return cast(
             "GeoCollectionInterface",
-            _fold_collection(
-                self.geoms,
-                lambda geom: type(geom).__geo_interface__ is default_interface,
-                lambda geom: geom.__geo_interface__,
-                combine,
-            ),
+            self._fold(lambda geom: geom.__geo_interface__, collection),
         )
 
     @override
