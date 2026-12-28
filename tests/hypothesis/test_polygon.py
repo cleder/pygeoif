@@ -1,9 +1,7 @@
 """Test Polygons with Hypothesis."""
 
 import pytest
-from hypothesis import HealthCheck
 from hypothesis import given
-from hypothesis import settings
 from hypothesis.strategies import DataObject
 from hypothesis.strategies import data
 from hypothesis.strategies import integers
@@ -28,7 +26,6 @@ def test_from_wkt_epsg_4326(poly: geometry.Polygon) -> None:
     assert poly == from_wkt(str(poly))
 
 
-@settings(suppress_health_check=[HealthCheck.filter_too_much])
 @given(polygons())
 def test_repr_eval(poly: geometry.Polygon) -> None:
     assert eval(repr(poly), {}, {"Polygon": geometry.Polygon}) == poly
