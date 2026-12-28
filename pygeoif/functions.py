@@ -21,8 +21,12 @@ import math
 from collections.abc import Iterable
 from decimal import MAX_EMAX
 from decimal import MIN_EMIN
+from decimal import ROUND_HALF_EVEN
+from decimal import Context
 from decimal import Decimal
 from decimal import DecimalException
+from decimal import InvalidOperation
+from decimal import Overflow
 from decimal import localcontext
 from itertools import groupby
 from itertools import zip_longest
@@ -152,11 +156,18 @@ def _is_constant_axis(a: float, b: float, c: float) -> bool:
 
 def _decimal_orientation(values: tuple[float, ...]) -> int:
     """Keep decimal exponents compact, even for very large or small triangles."""
-    coords = tuple(Decimal(v) for v in values)
-    # Expand the determinant to avoid rounding coordinate differences. Allow
-    # room for two full coefficients per product, then cancel large terms first.
-    precision = 2 * max(len(v.as_tuple().digits) for v in coords) + 2
-    with localcontext(prec=precision, Emin=MIN_EMIN, Emax=MAX_EMAX):
+    # This sign calculation can round small terms without triggering the
+    # caller's traps for inexact or rounded intermediate results.
+    context = Context(
+        rounding=ROUND_HALF_EVEN,
+        Emin=MIN_EMIN,
+        Emax=MAX_EMAX,
+        traps=[InvalidOperation, Overflow],
+    )
+    with localcontext(context) as ctx:
+        coords = tuple(Decimal(v) for v in values)
+        # Allow two full coefficients per product and cancel large terms first.
+        ctx.prec = 2 * max(len(v.as_tuple().digits) for v in coords) + 2
         px, py, qx, qy, rx, ry = coords
         terms = (qy * rx, py * qx, px * ry, -py * rx, -qx * ry, -px * qy)
         total = sum(sorted(terms, key=Decimal.copy_abs, reverse=True))
@@ -181,9 +192,9 @@ def _safe_as_float(values: tuple[float, ...]) -> bool:
     Conversion can raise OverflowError for integers outside the float range.
     """
     for value in values:
-        if type(value) is not float and (
-            type(value) is not int or float(value) != value
-        ):
+        if type(value) is float:
+            continue
+        if type(value) is not int or float(value) != value:
             return False
     return True
 

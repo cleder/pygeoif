@@ -6,6 +6,9 @@
 import math
 import numbers
 from decimal import Decimal
+from decimal import Inexact
+from decimal import Rounded
+from decimal import localcontext
 from fractions import Fraction
 from typing import NamedTuple
 from typing import cast
@@ -327,6 +330,24 @@ def test_hull_at_extreme_decimal_scales(exponent: int) -> None:
     a, b, c = (0, 0), (scale, 0), (0, scale)
 
     assert convex_hull([a, b, c]) == (a, b, c, a)
+
+
+@given(exponent=st.integers(5, 13))
+@example(exponent=10)
+def test_decimal_hull_respects_caller_traps(exponent: int) -> None:
+    """Keep exact input operations independent of rounding inside the fallback."""
+    one = Decimal(1)
+    large = Decimal(f"1e{exponent}")
+    a, b, c = (one, one), (large, one), (one, large)
+    with localcontext(prec=28) as context:
+        context.clear_flags()
+        context.traps[Inexact] = True
+        context.traps[Rounded] = True
+        assert convex_hull([a, b, c]) == (a, b, c, a)
+        assert context.traps[Inexact]
+        assert context.traps[Rounded]
+        assert not context.flags[Inexact]
+        assert not context.flags[Rounded]
 
 
 @given(k=st.integers(1, 127))
