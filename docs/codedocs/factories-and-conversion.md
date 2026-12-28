@@ -39,8 +39,8 @@ That avoids the classic bug where you accidentally split inside a polygon ring.
 
 `force_2d()` and `force_3d()` do not special-case every class.
 Instead, they read the object’s protocol mapping, rewrite its coordinates, and call `shape()` again.
-`force_2d()` uses `move_geo_interface()` in `pygeoif/functions.py`; `force_3d()` has its own recursive helper in `pygeoif/factories.py`, which preserves existing Z values.
-Both helpers are recursive, so one rule covers points, polygons, and nested geometry collections.
+Both use `map_geo_interface()` in `pygeoif/traversal.py` and only differ in what they do to a point; `force_3d()` preserves existing Z values.
+The walk is recursive, so one rule covers points, polygons, and nested geometry collections.
 Empty geometries are returned as empty geometries without this round trip.
 
 ## Basic Usage

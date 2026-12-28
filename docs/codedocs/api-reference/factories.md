@@ -119,7 +119,7 @@ print(force_2d(force_3d(line, z=10)).wkt)
 
 - `shape()` dispatches by the input mapping's `type` field.
 - `from_wkt()` uses a regular expression plus type-specific parsers for each supported geometry.
-- `force_2d()` delegates recursive coordinate work to `move_geo_interface()` in `pygeoif/functions.py`; `force_3d()` walks the coordinates itself, so that existing Z values are not moved.
+- `force_2d()` and `force_3d()` walk the coordinates with `map_geo_interface()` in `pygeoif/traversal.py`; existing Z values are not moved by `force_3d()`.
 
 ## Related API
 

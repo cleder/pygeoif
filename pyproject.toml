@@ -132,6 +132,7 @@ pytest_add_cli_args_test_selection = [
     "tests/test_point.py",
     "tests/test_polygon.py",
     "tests/test_strategies.py",
+    "tests/test_traversal.py",
 ]
 source_paths = [
     "pygeoif/",

@@ -27,7 +27,8 @@ graph TD
 ## Module Responsibilities
 
 - `pygeoif/geometry.py` defines the immutable value objects: `Point`, `LineString`, `LinearRing`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, and `GeometryCollection`.
-- `pygeoif/functions.py` implements shared computational helpers such as `signed_area()`, `centroid()`, `convex_hull()`, coordinate comparison, and recursive coordinate movement.
+- `pygeoif/functions.py` implements shared computational helpers such as `signed_area()`, `centroid()`, `convex_hull()`, coordinate comparison, and coordinate movement.
+- `pygeoif/traversal.py` walks nested coordinates and geo interfaces, applying a rule to every point.
 - `pygeoif/factories.py` converts between external representations and geometry objects.
   That includes `shape()`, `mapping()`, `from_wkt()`, `force_2d()`, `force_3d()`, `box()`, and `orient()`.
 - `pygeoif/feature.py` wraps geometries in GeoJSON-style `Feature` and `FeatureCollection` containers.
@@ -69,14 +70,14 @@ That avoids a common interoperability bug where a library stores someone else’
 
 ### Shared algorithms, not duplicated logic
 
-`pygeoif/functions.py` contains the reusable math and recursive traversal logic.
+`pygeoif/functions.py` contains the reusable math, and `pygeoif/traversal.py` the recursive walk over coordinates.
 `geometry.py` delegates to `convex_hull()`, `centroid()`, `signed_area()`, `compare_coordinates()`, and `compare_geo_interface()` instead of reimplementing those calculations per class.
 That keeps behavior consistent between single geometries, multi-geometries, factories, and feature comparisons.
 
 ### Dimension handling through coercion helpers
 
 The project deliberately separates dimensional coercion from normal construction.
-Constructors enforce internally consistent point dimensions, while `force_2d()` and `force_3d()` in `pygeoif/factories.py` rebuild geometries from their `__geo_interface__`: `force_2d()` with `move_geo_interface()`, and `force_3d()` with a helper which preserves existing Z values.
+Constructors enforce internally consistent point dimensions, while `force_2d()` and `force_3d()` in `pygeoif/factories.py` rebuild geometries from their `__geo_interface__` with `map_geo_interface()` from `pygeoif/traversal.py`, preserving existing Z values in `force_3d()`.
 That means the rules for dropping or adding Z values are centralized, predictable, and reusable across every geometry type including `GeometryCollection`.
 
 ## Configuration Surface

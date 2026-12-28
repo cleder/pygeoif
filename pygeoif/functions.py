@@ -38,6 +38,8 @@ from typing import Any
 from typing import SupportsIndex
 from typing import cast
 
+from pygeoif.traversal import map_coordinates
+from pygeoif.traversal import map_geo_interface
 from pygeoif.types import CoordinatesType
 from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoInterface
@@ -405,20 +407,7 @@ def move_coordinates(
     >>> move_coordinates(((0, 0), (-1, 1)), (-1, 1, 0))
     ((-1, 1, 0), (-2, 2, 0))
     """
-    if not coordinates:
-        return coordinates
-    if isinstance(coordinates[0], (int, float)):
-        return move_coordinate(cast("PointType", coordinates), move_by)
-    return cast(
-        "CoordinatesType | MultiCoordinatesType",
-        tuple(
-            move_coordinates(c, move_by)
-            for c in cast(
-                "Iterable[CoordinatesType | MultiCoordinatesType]",
-                coordinates,
-            )
-        ),
-    )
+    return map_coordinates(coordinates, lambda point: move_coordinate(point, move_by))
 
 
 def move_geo_interface(
@@ -426,22 +415,7 @@ def move_geo_interface(
     move_by: PointType,
 ) -> GeoInterface | GeoCollectionInterface:
     """Move the coordinates of the geo interface by the given vector."""
-    # Index untyped: a missing member must raise KeyError.
-    members = cast("dict[str, Any]", interface)
-    if interface["type"] == "GeometryCollection":
-        return {
-            "type": "GeometryCollection",
-            "geometries": tuple(
-                move_geo_interface(g, move_by) for g in members["geometries"]
-            ),
-        }
-    return {
-        "type": interface["type"],
-        "coordinates": move_coordinates(
-            members["coordinates"],
-            move_by,
-        ),
-    }
+    return map_geo_interface(interface, lambda point: move_coordinate(point, move_by))
 
 
 __all__ = [
