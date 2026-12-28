@@ -9,6 +9,8 @@
 - `FeatureCollection.bounds` skips empty geometries instead of raising or returning `NaN` (#463).
 - fix `MultiPolygon(..., unique=True)` raising `TypeError` for holes given as `None` (#459).
 - fix `MultiPolygon(..., unique=True)` returning an empty geometry for Polygon objects whose coords are iterators (#460).
+- fix `unique=True` losing coordinates of points, lines and rings which can be read only once, or which reuse one list or array for every point (#447).
+- fix `MultiLineString(..., unique=True)` raising `TypeError` for points given as `array.array`.
 - fix `force_3d` adding its z argument to existing z values instead of preserving them.
 - fix `force_2d` and `force_3d` raising `AttributeError` for empty geometries.
 - fix `compare_coordinates` raising `OverflowError` or `ValueError` instead of returning `False` for values which cannot be converted to `float`, such as those in the `__geo_interface__` of another object compared with `==`.
