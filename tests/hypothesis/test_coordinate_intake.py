@@ -1,5 +1,7 @@
 """The constructor forms give the same geometries as the coordinates do."""
 
+import array
+
 import pytest
 from hypothesis import HealthCheck
 from hypothesis import given
@@ -130,6 +132,29 @@ def test_unique_foreign_polygon_with_iterator_coords(shell, holes) -> None:
     assert unique.wkt == geometry.MultiPolygon([(shell, holes)]).wkt
 
 
+class _SinglePass:
+    """Can be read only once, but is not an Iterator."""
+
+    def __init__(self, points: list[tuple[int, int]]) -> None:
+        self._points = iter(points)
+
+    def __iter__(self):  # noqa: ANN204
+        return self._points
+
+
+@given(RING_POINTS, st.lists(RING_POINTS, max_size=2))
+def test_unique_foreign_polygon_which_can_be_read_once(shell, holes) -> None:
+    polygon = _ForeignPolygon(shell, holes)
+    polygon.exterior.coords = _SinglePass(shell)
+    for ring, hole in zip(polygon.interiors, holes, strict=True):
+        ring.coords = _SinglePass(hole)
+    polygon.interiors = iter(polygon.interiors)
+
+    unique = geometry.MultiPolygon([polygon], unique=True)
+
+    assert unique.wkt == geometry.MultiPolygon([(shell, holes)]).wkt
+
+
 @given(RING_POINTS)
 def test_unique_polygon_with_holes_given_as_none(shell) -> None:
     polygons = [(shell, None), (shell, [])]
@@ -165,3 +190,12 @@ def test_iterators_reusing_one_list_give_the_same_unique_lines(
     lines = geometry.MultiLineString([reused()], unique=True)
 
     assert lines.wkt == geometry.MultiLineString([coords], unique=True).wkt
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False))
+def test_unique_lines_of_unhashable_points(coords: LineType) -> None:
+    line = [array.array("d", point) for point in coords]
+
+    lines = geometry.MultiLineString([line, line], unique=True)
+
+    assert lines.wkt == geometry.MultiLineString([line]).wkt

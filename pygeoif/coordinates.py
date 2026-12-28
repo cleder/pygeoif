@@ -137,8 +137,9 @@ def _unique_by(items: Iterable[_T], key: Callable[[_T], Hashable]) -> list[_T]:
     return list(unique.values())
 
 
-def _line_key(line: LineInputType) -> tuple[PointType, ...]:
-    return tuple(_normalised(line))
+def _line_key(line: LineInputType) -> Hashable:
+    # tuple() of each point, as points such as arrays are not hashable
+    return tuple(map(tuple, cast("LineType", _normalised(line))))
 
 
 def _ring_key(ring: LineInputType) -> Hashable:
@@ -187,7 +188,7 @@ def polygon_rings(
 
 def _polygon_key(polygon: PolygonInputType) -> Hashable:
     shell, holes = polygon_rings(polygon)
-    rings = (shell, *cast("Sequence[LineInputType]", holes or ()))
+    rings = (shell, *cast("Sequence[LineInputType]", holes))
     return tuple(map(_ring_key, rings))
 
 
