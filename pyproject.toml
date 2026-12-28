@@ -116,6 +116,7 @@ also_copy = [
     "scripts",
 ]
 pytest_add_cli_args_test_selection = [
+    "tests/hypothesis/test_orientation.py",
     "tests/test_base.py",
     "tests/test_bounds.py",
     "tests/test_coordinate_intake.py",
