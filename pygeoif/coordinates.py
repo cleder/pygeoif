@@ -155,16 +155,20 @@ def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
     return _unique_by(points, lambda point: tuple(normalise_point(point)))
 
 
-def _materialised(value: _T) -> _T:
-    """Read a one-shot iterator once, so that its key and its geometry both see it."""
-    if isinstance(value, Iterator):
-        return cast("_T", list(value))
-    return value
+def _snapshot(line: LineInputType) -> LineInputType:
+    """
+    Read a line once, so that its key and its geometry both see the same points.
+
+    The line may only be readable once, and it may yield the same list again for
+    every point, so lists are copied as they are read.
+    """
+    points = [tuple(point) if isinstance(point, list) else point for point in line]
+    return cast("LineInputType", points)
 
 
 def unique_lines(lines: Sequence[LineInputType]) -> list[LineInputType]:
     """Remove duplicate lines, keeping the order of first appearance."""
-    return _unique_by((_materialised(line) for line in lines), _line_key)
+    return _unique_by(map(_snapshot, lines), _line_key)
 
 
 def polygon_rings(
@@ -185,31 +189,16 @@ def _polygon_key(polygon: PolygonInputType) -> Hashable:
     return tuple(map(_ring_key, rings))
 
 
-def _read_geometry(polygon: PolygonInputType) -> PolygonInputType:
-    """Read a Polygon or (shell, holes) once, as its rings may be one-shot iterators."""
-    is_polygon = _is_geometry(polygon, "Polygon")
-    # Check before polygon_rings() consumes a one-shot interiors iterator.
-    one_shot_interiors = is_polygon and isinstance(
-        cast("Any", polygon).interiors,
-        Iterator,
-    )
+def _read_polygon(polygon: PolygonInputType) -> PolygonInputType:
+    """Read the rings of a Polygon or a (shell, holes) sequence once."""
     shell, holes = polygon_rings(polygon)
     hole_values = cast("Iterable[LineInputType]", holes or ())
-    if (
-        is_polygon
-        and not one_shot_interiors
-        and not (
-            isinstance(shell, Iterator)
-            or any(isinstance(hole, Iterator) for hole in hole_values)
-        )
-    ):
-        return polygon
     return cast(
         "PolygonInputType",
-        (_materialised(shell), [_materialised(hole) for hole in hole_values]),
+        (_snapshot(shell), [_snapshot(hole) for hole in hole_values]),
     )
 
 
 def unique_polygons(polygons: Sequence[PolygonInputType]) -> list[PolygonInputType]:
     """Remove duplicate polygons, keeping the order of first appearance."""
-    return _unique_by([_read_geometry(p) for p in polygons], _polygon_key)
+    return _unique_by(map(_read_polygon, polygons), _polygon_key)

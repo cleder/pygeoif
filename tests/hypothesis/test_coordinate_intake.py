@@ -150,3 +150,18 @@ def test_one_shot_iterators_give_the_same_unique_geometries(coords: LineType) ->
 
     assert lines.wkt == geometry.MultiLineString([coords], unique=True).wkt
     assert polygons_from_iterators.wkt == polygons_from_lists.wkt
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False))
+def test_iterators_reusing_one_list_give_the_same_unique_lines(
+    coords: LineType,
+) -> None:
+    def reused():  # noqa: ANN202
+        point = [0.0, 0.0]
+        for x, y in coords:
+            point[0], point[1] = x, y
+            yield point
+
+    lines = geometry.MultiLineString([reused()], unique=True)
+
+    assert lines.wkt == geometry.MultiLineString([coords], unique=True).wkt

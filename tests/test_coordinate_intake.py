@@ -462,3 +462,43 @@ def test_foreign_polygon_with_one_shot_interiors_keeps_its_holes() -> None:
     )
 
     assert holed.wkt == geometry.MultiPolygon([(RING, [hole])]).wkt
+
+
+def test_unique_copies_points_from_an_iterator_which_reuses_one_list() -> None:
+    def points() -> typing.Iterator[list[int]]:
+        point = [0, 0]
+        for x, y in RING:
+            point[0], point[1] = x, y
+            yield point
+
+    lines = geometry.MultiLineString([points()], unique=True)
+    polygons = geometry.MultiPolygon([(points(), [points()])], unique=True)
+
+    assert lines.wkt == "MULTILINESTRING ((0 0, 1 0, 1 1))"
+    assert polygons.wkt == geometry.MultiPolygon([(RING, [RING])]).wkt
+
+
+def test_foreign_polygon_with_single_pass_rings_keeps_its_holes() -> None:
+    """A ring which can be read once need not be an Iterator."""
+
+    class SinglePass:
+        def __init__(self, coords: list[tuple[int, int]]) -> None:
+            self._points = iter(coords)
+
+        def __iter__(self) -> typing.Iterator[tuple[int, int]]:
+            return self._points
+
+    class Ring:
+        def __init__(self, coords: list[tuple[int, int]]) -> None:
+            self.coords = SinglePass(coords)
+
+    class ForeignPolygon:
+        geom_type = "Polygon"
+
+        def __init__(self) -> None:
+            self.exterior = Ring(RING)
+            self.interiors = [Ring(RING)]
+
+    polygons = geometry.MultiPolygon([ForeignPolygon()], unique=True)
+
+    assert polygons.wkt == geometry.MultiPolygon([(RING, [RING])]).wkt
