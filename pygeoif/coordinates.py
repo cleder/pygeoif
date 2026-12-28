@@ -162,7 +162,9 @@ def _snapshot(line: LineInputType) -> LineInputType:
     The line may only be readable once, and it may yield the same list again for
     every point, so lists are copied as they are read.
     """
-    points = [tuple(point) if isinstance(point, list) else point for point in line]
+    # Callers may pass points as lists, which the type of a line does not say.
+    values = cast("Iterable[object]", line)
+    points = [tuple(value) if isinstance(value, list) else value for value in values]
     return cast("LineInputType", points)
 
 
