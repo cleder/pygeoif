@@ -3,7 +3,6 @@
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from hypothesis.errors import UnsatisfiedAssumption
 
 from pygeoif.hypothesis import strategies
 
@@ -40,16 +39,15 @@ def test_coordinates_without_a_bound_are_not_rejected(minimum, maximum) -> None:
     A rejected coordinate discards the whole geometry it is a part of (#474).
     """
     coordinate = strategies.coordinate(min_value=minimum, max_value=maximum)
-    rejected = []
+    started = []
+    drawn = []
 
     @given(st.data())
     def draw_coordinate(data: st.DataObject) -> None:
-        try:
-            data.draw(coordinate)
-        except UnsatisfiedAssumption:
-            rejected.append(1)
-            raise
+        started.append(1)
+        data.draw(coordinate)
+        drawn.append(1)
 
     draw_coordinate()
 
-    assert not rejected
+    assert len(drawn) == len(started)
