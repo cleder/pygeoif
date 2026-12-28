@@ -153,8 +153,9 @@ def _ring_key(ring: LineInputType) -> Hashable:
 
 def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
     """Remove duplicate points, keeping the order of first appearance."""
+    # Copy lazily, so that only the unique points are kept.
     return _unique_by(
-        _snapshot(points),
+        cast("Iterable[PointInputType]", map(_copied, points)),
         lambda point: tuple(normalise_point(point)),
     )
 
