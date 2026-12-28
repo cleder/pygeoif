@@ -33,9 +33,10 @@ For non-collection types it calls the class-level `_from_dict()` method implemen
 For geometry collections it recursively calls `shape()` on each member and then constructs a new `GeometryCollection`.
 
 `from_wkt()` is deliberately compact.
-It uppercases and trims the input, validates it with a regular expression, extracts the geometry type, then routes to a parser dedicated to each supported WKT form.
-Nested structures such as `GEOMETRYCOLLECTION` use `split_wkt_components()` to split only on commas at the outermost parenthesis level.
-That avoids the classic bug where you accidentally split inside a polygon ring.
+It uppercases and trims the input and removes an `SRID` prefix.
+It then splits the text into nested groups along its parentheses and builds the geometry from them with structural pattern matching.
+A `GEOMETRYCOLLECTION` is built from its member groups in the same way, so a comma inside a polygon ring never separates two members.
+Anything which does not match raises `WKTParserError`.
 
 `force_2d()` and `force_3d()` do not special-case every class.
 Instead, they read the object’s protocol mapping, rewrite its coordinates, and call `shape()` again.
@@ -74,7 +75,7 @@ print(normalized.exterior.is_ccw)
 print([ring.is_ccw for ring in normalized.interiors])
 ```
 
-<Callout type="warn">`from_wkt()` supports the geometry types hard-coded in `type_map` and raises `WKTParserError` for unsupported or malformed input.
+<Callout type="warn">`from_wkt()` raises `WKTParserError` for unsupported or malformed input.
 It also normalizes the input to uppercase before parsing, so it is a parser for WKT geometry values, not for preserving original text formatting.
 `force_2d()` and `force_3d()` always rebuild a new object, so keep the returned geometry instead of expecting in-place mutation.</Callout>
 
