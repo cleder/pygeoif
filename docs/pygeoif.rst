@@ -42,6 +42,14 @@ pygeoif.functions module
    :undoc-members:
    :show-inheritance:
 
+pygeoif.traversal module
+------------------------
+
+.. automodule:: pygeoif.traversal
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 pygeoif.exceptions module
 -------------------------
 

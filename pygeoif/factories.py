@@ -18,8 +18,8 @@
 
 import math
 import re
+from functools import partial
 from re import Pattern
-from typing import TYPE_CHECKING
 from typing import Any
 from typing import TypeAlias
 from typing import cast
@@ -27,7 +27,6 @@ from typing import cast
 from pygeoif.coordinates import num
 from pygeoif.exceptions import DimensionError
 from pygeoif.exceptions import WKTParserError
-from pygeoif.functions import move_geo_interface
 from pygeoif.functions import signed_area
 from pygeoif.geometry import Geometry
 from pygeoif.geometry import GeometryCollection
@@ -38,18 +37,14 @@ from pygeoif.geometry import MultiPoint
 from pygeoif.geometry import MultiPolygon
 from pygeoif.geometry import Point
 from pygeoif.geometry import Polygon
-from pygeoif.types import CoordinatesType
+from pygeoif.traversal import map_geo_interface
 from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoCollectionType
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeoType
 from pygeoif.types import LineType
-from pygeoif.types import MultiCoordinatesType
 from pygeoif.types import PointType
 from pygeoif.types import PolygonType
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable
 
 # A group is the content of a pair of parentheses, split at its commas.
 # Each of these items holds words and nested groups.
@@ -383,6 +378,16 @@ def _empty_geometry(
     return None
 
 
+def _drop_z(point: PointType) -> PointType:
+    x, y, *_ = point
+    return (x, y)
+
+
+def _add_z(point: PointType, z: float) -> PointType:
+    x, y, *rest = point
+    return (x, y, rest[0] if rest else z)
+
+
 def force_2d(
     context: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
@@ -399,50 +404,7 @@ def force_2d(
     if (empty := _empty_geometry(context)) is not None:
         return empty
     geometry = mapping(context)
-    return shape(move_geo_interface(geometry, (0, 0)))
-
-
-def _force_3d_coordinates(
-    coordinates: CoordinatesType | MultiCoordinatesType,
-    z: float,
-) -> CoordinatesType | MultiCoordinatesType:
-    if not coordinates:
-        return coordinates
-    if isinstance(coordinates[0], (int, float)):
-        point = cast("PointType", coordinates)
-        x, y, *rest = point
-        return cast("PointType", (x, y, rest[0] if rest else z))
-    return cast(
-        "CoordinatesType | MultiCoordinatesType",
-        tuple(
-            _force_3d_coordinates(
-                c,
-                z,
-            )
-            for c in cast(
-                "Iterable[CoordinatesType | MultiCoordinatesType]",
-                coordinates,
-            )
-        ),
-    )
-
-
-def _force_3d_geo_interface(
-    interface: GeoInterface | GeoCollectionInterface,
-    z: float,
-) -> GeoInterface | GeoCollectionInterface:
-    members = cast("dict[str, Any]", interface)
-    if interface["type"] == "GeometryCollection":
-        return {
-            "type": "GeometryCollection",
-            "geometries": tuple(
-                _force_3d_geo_interface(g, z) for g in members["geometries"]
-            ),
-        }
-    return {
-        "type": interface["type"],
-        "coordinates": _force_3d_coordinates(members["coordinates"], z),
-    }
+    return shape(map_geo_interface(geometry, _drop_z))
 
 
 def force_3d(
@@ -468,7 +430,7 @@ def force_3d(
     if (empty := _empty_geometry(context)) is not None:
         return empty
     geometry = mapping(context)
-    return shape(_force_3d_geo_interface(geometry, z))
+    return shape(map_geo_interface(geometry, partial(_add_z, z=z)))
 
 
 __all__ = [

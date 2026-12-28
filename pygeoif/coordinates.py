@@ -11,13 +11,13 @@ from collections.abc import Hashable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
-from numbers import Number
 from typing import Any
 from typing import TypeVar
 from typing import cast
 
 from pygeoif.exceptions import DimensionError
 from pygeoif.functions import dedupe
+from pygeoif.traversal import is_coordinate_value
 from pygeoif.types import LineInputType
 from pygeoif.types import LineType
 from pygeoif.types import PointInputType
@@ -79,7 +79,7 @@ def _is_number_pair_or_triple(value: object) -> bool:
     """Check for a tuple or list of two or three numbers."""
     if not isinstance(value, (tuple, list)):
         return False
-    return len(value) in {2, 3} and all(isinstance(item, Number) for item in value)
+    return len(value) in {2, 3} and all(map(is_coordinate_value, value))
 
 
 def point_values(point: object) -> PointType:
