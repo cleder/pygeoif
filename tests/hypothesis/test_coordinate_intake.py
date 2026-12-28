@@ -199,3 +199,19 @@ def test_unique_lines_of_unhashable_points(coords: LineType) -> None:
     lines = geometry.MultiLineString([line, line], unique=True)
 
     assert lines.wkt == geometry.MultiLineString([line]).wkt
+
+
+@given(line_coords(min_points=3, max_points=8, has_z=False))
+def test_unique_copies_points_from_a_reused_array(coords: LineType) -> None:
+    def reused():  # noqa: ANN202
+        point = array.array("d", [0.0, 0.0])
+        for x, y in coords:
+            point[0], point[1] = x, y
+            yield point
+
+    multipoint = geometry.MultiPoint(reused(), unique=True)
+    lines = geometry.MultiLineString([reused()], unique=True)
+    plain = [array.array("d", c) for c in coords]
+
+    assert multipoint.wkt == geometry.MultiPoint(plain, unique=True).wkt
+    assert lines.wkt == geometry.MultiLineString([plain], unique=True).wkt

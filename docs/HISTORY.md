@@ -9,6 +9,8 @@
 - `FeatureCollection.bounds` skips empty geometries instead of raising or returning `NaN` (#463).
 - fix `MultiPolygon(..., unique=True)` raising `TypeError` for holes given as `None` (#459).
 - fix `MultiPolygon(..., unique=True)` returning an empty geometry for Polygon objects whose coords are iterators (#460).
+- fix `unique=True` losing coordinates of points, lines and rings which can be read only once, or which reuse one list or array for every point (#447).
+- fix `MultiLineString(..., unique=True)` raising `TypeError` for points given as `array.array`.
 - fix `force_3d` adding its z argument to existing z values instead of preserving them.
 - fix `force_2d` and `force_3d` raising `AttributeError` for empty geometries.
 - fix `compare_coordinates` raising `OverflowError` or `ValueError` instead of returning `False` for values which cannot be converted to `float`, such as those in the `__geo_interface__` of another object compared with `==`.
@@ -30,7 +32,6 @@
 - fix a list and a tuple with the same values not being recognised as duplicates.
 - `MultiPolygon(..., unique=True)` compares rings as they are built, so an unclosed and a closed ring with the same points are duplicates.
 - remove `split_wkt_components` from `pygeoif.factories`.
-- fix `unique=True` returning an empty geometry for lines and rings given as iterators in `MultiLineString` and `MultiPolygon`.
 - convert the README and documentation to Markdown, as PyPI does not render reStructuredText descriptions at the moment.
 - fix Hypothesis strategies drawing latitude for x and longitude for y.
   Strategies whose `Srs` has different x and y bounds, such as `epsg4326`, now generate different values (#444).

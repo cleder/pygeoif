@@ -153,20 +153,31 @@ def _ring_key(ring: LineInputType) -> Hashable:
 
 def unique_points(points: Sequence[PointInputType]) -> list[PointInputType]:
     """Remove duplicate points, keeping the order of first appearance."""
-    return _unique_by(points, lambda point: tuple(normalise_point(point)))
+    return _unique_by(
+        _snapshot(points),
+        lambda point: tuple(normalise_point(point)),
+    )
+
+
+def _copied(point: object) -> object:
+    """
+    Copy the values of a point, as its source may reuse and overwrite it.
+
+    Points are returned as they are, so that empty ones can still be left out.
+    """
+    if isinstance(point, (str, bytes)) or _is_geometry(point, "Point"):
+        return point
+    return tuple(point) if isinstance(point, Iterable) else point
 
 
 def _snapshot(line: LineInputType) -> LineInputType:
     """
     Read a line once, so that its key and its geometry both see the same points.
 
-    The line may only be readable once, and it may yield the same list again for
-    every point, so lists are copied as they are read.
+    The line may only be readable once, and it may yield the same list or array
+    again for every point, so the points are copied as they are read.
     """
-    # Callers may pass points as lists, which the type of a line does not say.
-    values = cast("Iterable[object]", line)
-    points = [tuple(value) if isinstance(value, list) else value for value in values]
-    return cast("LineInputType", points)
+    return cast("LineInputType", [_copied(point) for point in line])
 
 
 def unique_lines(lines: Sequence[LineInputType]) -> list[LineInputType]:

@@ -507,3 +507,17 @@ def test_unique_lines_accept_points_which_are_not_hashable() -> None:
     lines = geometry.MultiLineString([line, line], unique=True)
 
     assert lines.wkt == geometry.MultiLineString([line]).wkt
+
+
+@pytest.mark.parametrize("buffer", [[0, 0], array.array("d", [0, 0])])
+def test_unique_copies_points_from_a_reused_buffer(buffer) -> None:
+    def points() -> typing.Iterator[typing.Any]:
+        for x, y in RING:
+            buffer[0], buffer[1] = x, y
+            yield buffer
+
+    multipoint = geometry.MultiPoint(points(), unique=True)
+    lines = geometry.MultiLineString([points()], unique=True)
+
+    assert multipoint.wkt == geometry.MultiPoint(RING).wkt
+    assert lines.wkt == geometry.MultiLineString([RING]).wkt
