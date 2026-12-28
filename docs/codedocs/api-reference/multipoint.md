@@ -16,7 +16,7 @@ MultiPoint(points: Sequence[PointType], unique: bool = False) -> None
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `points` | `Sequence[PointType]` | — | Point coordinate tuples used to build the collection. |
-| `unique` | `bool` | `False` | Removes duplicates by converting the input to a set. Order is not preserved. |
+| `unique` | `bool` | `False` | Removes duplicate points, keeping the first of each in the original order. |
 
 ## Public API
 
@@ -62,7 +62,8 @@ print(points.__geo_interface__)
 
 ## Notes
 
-- `unique=True` removes duplicates but does not preserve input ordering because it uses a set.
+- `unique=True` compares the points as they are built and keeps the first of each in the original order.
+  All empty points count as equal.
 - The collection inherits bounds and hull behavior from `_MultiGeometry`.
 - `MultiPoint` does not expose a flat `.coords` property; iterate `geoms` instead.
 

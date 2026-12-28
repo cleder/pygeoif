@@ -527,3 +527,85 @@ def test_unique_copies_points_from_a_reused_buffer(buffer) -> None:
 
     assert multipoint.wkt == geometry.MultiPoint(ring).wkt
     assert lines.wkt == geometry.MultiLineString([ring]).wkt
+
+
+def _multi_line_string(
+    points: typing.Iterable[array.array],
+) -> geometry.MultiLineString:
+    return geometry.MultiLineString([points])
+
+
+@pytest.mark.parametrize(
+    "build",
+    [geometry.LineString, _multi_line_string, geometry.Polygon],
+)
+def test_points_are_copied_from_a_reused_array(build) -> None:
+    def points() -> typing.Iterator[array.array]:
+        point = array.array("i", [0, 0])
+        for x, y in RING:
+            point[0], point[1] = x, y
+            yield point
+
+    assert build(points()).wkt == build(RING).wkt
+
+
+def test_line_accepts_points_which_can_be_read_once() -> None:
+    line = geometry.LineString([iter(point) for point in RING])
+
+    assert line.wkt == "LINESTRING (0 0, 1 0, 1 1)"
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [[(0, 0), (1, 1)], [(0, 0), (0, 0), (1, 1)]],
+        [[(0, 0), (1, 1)], [(0, 0), (NAN, NAN), (1, 1)]],
+        [[(0, 0), (1, 1)], [(0, 0), (None, None), (1, 1)]],
+    ],
+)
+def test_unique_compares_lines_as_they_are_built(lines) -> None:
+    unique = geometry.MultiLineString(lines, unique=True)
+
+    assert unique.wkt == "MULTILINESTRING ((0 0, 1 1))"
+
+
+def test_unique_ignores_empty_holes() -> None:
+    unique = geometry.MultiPolygon([(RING,), (RING, [[]])], unique=True)
+
+    assert len(unique) == 1
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: geometry.MultiPoint([(None, None), (NAN, NAN)], unique=True),
+        lambda: geometry.MultiLineString([[], [(None, None)]], unique=True),
+        lambda: geometry.MultiPolygon([([],), ([], [RING])], unique=True),
+    ],
+)
+def test_unique_keeps_one_of_the_empty_members(build) -> None:
+    assert len(build()) == 1
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [[(0, 0), (1, 1)], [(0, 0), (0, 0), (1, 1)]],
+        [[(0, 0), (0, 0), (1, 1)], [(0, 0), (1, 1)]],
+        [[(0, 0), (1, 1)], [(0, 0), [0, 0], P, (1, 1)]],
+        [[(0, 0), (1, 1)], [(0, 0), geometry.Point(NAN, NAN), (0, 0), (1, 1)]],
+    ],
+)
+def test_unique_lines_ignore_consecutive_repeated_points(lines) -> None:
+    unique = geometry.MultiLineString(lines, unique=True)
+
+    assert unique.wkt == "MULTILINESTRING ((0 0, 1 1))"
+
+
+def test_unique_lines_keep_non_consecutive_repeated_points() -> None:
+    lines = geometry.MultiLineString(
+        [[(0, 0), (1, 1)], [(0, 0), (1, 1), (0, 0)]],
+        unique=True,
+    )
+
+    assert lines.wkt == "MULTILINESTRING ((0 0, 1 1),(0 0, 1 1, 0 0))"
