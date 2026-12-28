@@ -4,6 +4,7 @@ What the constructors, shape() and from_wkt() accept and raise.
 Some of this is accidental, the tests record it so that it does not change unnoticed.
 """
 
+import array
 import math
 import typing
 from typing import NamedTuple
@@ -428,3 +429,98 @@ def test_z_with_single_point_argument_rejection_message() -> None:
         match=r"^z can not be combined with a single point argument$",
     ):
         geometry.Point((1, 2), z=3)
+
+
+def test_unique_lines_and_rings_given_as_iterators_keep_their_coordinates() -> None:
+    lines = geometry.MultiLineString([iter(RING), iter(RING), iter(RING)], unique=True)
+    polygons = geometry.MultiPolygon([(iter(RING),)], unique=True)
+    hole = [(2, 1), (3, 1), (3, 2)]
+    holed = geometry.MultiPolygon([(iter(RING), iter([iter(hole)]))], unique=True)
+
+    assert lines.wkt == "MULTILINESTRING ((0 0, 1 0, 1 1))"
+    assert polygons.wkt == "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)))"
+    assert holed.wkt == geometry.MultiPolygon([(RING, [hole])]).wkt
+
+
+class _Ring:
+    def __init__(self, coords: object) -> None:
+        self.coords = coords
+
+
+class _ForeignPolygon:
+    geom_type = "Polygon"
+
+    def __init__(self, exterior: _Ring, interiors: object) -> None:
+        self.exterior = exterior
+        self.interiors = interiors
+
+
+class _SinglePass:
+    """Can be read only once, but is not an Iterator."""
+
+    def __init__(self, coords: list[tuple[int, int]]) -> None:
+        self._points = iter(coords)
+
+    def __iter__(self) -> typing.Iterator[tuple[int, int]]:
+        return self._points
+
+
+def test_foreign_polygon_with_one_shot_interiors_keeps_its_holes() -> None:
+    """A foreign polygon with iterator interiors must keep them with unique=True."""
+    hole = [(2, 1), (3, 1), (3, 2)]
+    polygon = _ForeignPolygon(_Ring(tuple(RING)), iter([_Ring(tuple(hole))]))
+
+    holed = geometry.MultiPolygon([polygon], unique=True)
+
+    assert holed.wkt == geometry.MultiPolygon([(RING, [hole])]).wkt
+
+
+def test_unique_copies_points_from_an_iterator_which_reuses_one_list() -> None:
+    def points() -> typing.Iterator[list[int]]:
+        point = [0, 0]
+        for x, y in RING:
+            point[0], point[1] = x, y
+            yield point
+
+    lines = geometry.MultiLineString([points()], unique=True)
+    polygons = geometry.MultiPolygon([(points(), [points()])], unique=True)
+
+    assert lines.wkt == "MULTILINESTRING ((0 0, 1 0, 1 1))"
+    assert polygons.wkt == geometry.MultiPolygon([(RING, [RING])]).wkt
+
+
+def test_foreign_polygon_with_single_pass_rings_keeps_its_holes() -> None:
+    """A ring which can be read once need not be an Iterator."""
+    polygon = _ForeignPolygon(
+        _Ring(_SinglePass(RING)),
+        [_Ring(_SinglePass(RING))],
+    )
+
+    polygons = geometry.MultiPolygon([polygon], unique=True)
+
+    assert polygons.wkt == geometry.MultiPolygon([(RING, [RING])]).wkt
+
+
+def test_unique_lines_accept_points_which_are_not_hashable() -> None:
+    line = [array.array("d", point) for point in RING]
+
+    lines = geometry.MultiLineString([line, line], unique=True)
+
+    assert lines.wkt == geometry.MultiLineString([line]).wkt
+
+
+@pytest.mark.parametrize("buffer", [[0.0, 0.0], array.array("d", [0, 0])])
+def test_unique_copies_points_from_a_reused_buffer(buffer) -> None:
+    # floats, as an array of doubles gives them back
+    ring = [(float(x), float(y)) for x, y in RING]
+
+    def points() -> typing.Iterator[typing.Any]:
+        for x, y in ring:
+            buffer[0], buffer[1] = x, y
+            yield buffer
+
+    multipoint = geometry.MultiPoint(points(), unique=True)
+    lines = geometry.MultiLineString([points()], unique=True)
+
+    assert multipoint.wkt == geometry.MultiPoint(ring).wkt
+    assert lines.wkt == geometry.MultiLineString([ring]).wkt
