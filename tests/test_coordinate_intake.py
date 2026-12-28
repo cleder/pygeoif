@@ -48,7 +48,7 @@ RING = [(0, 0), (1, 0), (1, 1)]
             "MULTILINESTRING ((0 0, 1 0, 1 1))",
         ),
         (
-            lambda: geometry.MultiPolygon([(RING,), (RING, [], "ignored")]),
+            lambda: geometry.MultiPolygon([(RING,), (RING, [])]),
             "MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0)),((0 0, 1 0, 1 1, 0 0)))",
         ),
         (
@@ -81,6 +81,9 @@ def test_accepted(build, expected) -> None:
         (lambda: geometry.MultiPoint([(1,)]), TypeError),
         (lambda: geometry.MultiPoint([1]), TypeError),
         (lambda: geometry.MultiPolygon([()]), IndexError),
+        (lambda: geometry.MultiPolygon([(RING, [], "ignored")]), TypeError),
+        (lambda: geometry.MultiPolygon([(RING, RING, RING)]), TypeError),
+        (lambda: geometry.MultiPolygon([(RING, RING, RING)], unique=True), TypeError),
         (lambda: factories.shape({}), TypeError),
         (lambda: factories.shape({"type": "Point"}), KeyError),
         (lambda: factories.shape({"type": "Point", "coordinates": []}), TypeError),

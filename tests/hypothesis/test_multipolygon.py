@@ -4,6 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis.strategies import DataObject
 from hypothesis.strategies import data
+from hypothesis.strategies import integers
 from hypothesis.strategies import lists
 from hypothesis.strategies import sampled_from
 
@@ -91,3 +92,11 @@ def test_from_wkt_spaced_parentheses(multi_poly: geometry.MultiPolygon) -> None:
     spaced = multi_poly.wkt.replace("(", " ( ").replace(")", " ) ")
 
     assert from_wkt(spaced) == multi_poly
+
+
+@given(integers(min_value=2, max_value=5), sampled_from([False, True]))
+def test_holes_outside_a_sequence_are_rejected(number, unique) -> None:
+    ring = ((0, 0), (1, 0), (1, 1), (0, 0))
+
+    with pytest.raises(TypeError, match=r"\(shell, holes\)"):
+        geometry.MultiPolygon([(ring, *[ring] * number)], unique=unique)

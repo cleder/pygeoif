@@ -194,6 +194,10 @@ def polygon_rings(
         p = cast("Any", polygon)
         return p.exterior.coords, [interior.coords for interior in p.interiors]
     rings = cast("Sequence[Any]", polygon)
+    if len(rings) > 2:  # noqa: PLR2004
+        # anything further would be dropped, such as holes which are not nested
+        msg = f"Expected (shell, holes) or (shell,), not {len(rings)} items"
+        raise TypeError(msg)
     holes = rings[1] if len(rings) == 2 else ()  # noqa: PLR2004
     return rings[0], holes
 
