@@ -49,6 +49,8 @@
 - convert the README and documentation to Markdown, as PyPI does not render reStructuredText descriptions at the moment.
 - fix Hypothesis strategies drawing latitude for x and longitude for y.
   Strategies whose `Srs` has different x and y bounds, such as `epsg4326`, now generate different values (#444).
+- Hypothesis strategies without an `Srs` no longer discard most of the larger geometries, which failed the `filter_too_much` health check (#474).
+  Coordinates are limited to the range of 32 bit floats when they are drawn, so more of them are very large.
 
 ## 1.6.0 (2025/10/01)
 

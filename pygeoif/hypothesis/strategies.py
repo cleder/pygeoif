@@ -21,7 +21,6 @@ Coordinates are limited to 32 bit floats to avoid precision issues.
 """
 
 from dataclasses import dataclass
-from functools import partial
 from typing import cast
 
 import hypothesis.strategies as st
@@ -54,13 +53,29 @@ __all__ = [
 ]
 
 
-coordinate = partial(
-    st.floats,
-    allow_infinity=False,
-    allow_nan=False,
-    allow_subnormal=False,
-    width=32,
-)
+# the largest finite 32 bit float
+_MAX_COORDINATE = (2.0 - 2.0**-23) * 2.0**127
+
+
+def coordinate(
+    min_value: float | None = None,
+    max_value: float | None = None,
+) -> st.SearchStrategy[float]:
+    """
+    Generate finite 32 bit floats between the given values.
+
+    A bound which is ``None`` is set to the limit of 32 bit floats.
+    Without bounds Hypothesis draws 64 bit floats and rejects the example if one of
+    them does not fit into 32 bits, which filters out most of the larger geometries.
+    """
+    return st.floats(
+        min_value=-_MAX_COORDINATE if min_value is None else min_value,
+        max_value=_MAX_COORDINATE if max_value is None else max_value,
+        allow_infinity=False,
+        allow_nan=False,
+        allow_subnormal=False,
+        width=32,
+    )
 
 
 @dataclass(frozen=True)
