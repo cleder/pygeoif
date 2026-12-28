@@ -215,3 +215,53 @@ def test_unique_copies_points_from_a_reused_array(coords: LineType) -> None:
 
     assert multipoint.wkt == geometry.MultiPoint(plain, unique=True).wkt
     assert lines.wkt == geometry.MultiLineString([plain], unique=True).wkt
+
+
+# few distinct values, so that repeated and empty points are drawn often
+ROUGH_POINTS = st.tuples(
+    st.sampled_from([0, 1, float("nan")]),
+    st.sampled_from([0, 1]),
+)
+ROUGH_LINES = st.lists(ROUGH_POINTS, max_size=4)
+ROUGH_POLYGONS = st.tuples(ROUGH_LINES, st.lists(ROUGH_LINES, max_size=2))
+
+
+def _without_repeats(values: list) -> list:
+    return [value for i, value in enumerate(values) if value not in values[:i]]
+
+
+@given(st.lists(ROUGH_POINTS, max_size=6))
+def test_unique_points_compare_the_built_points(points) -> None:
+    built = [p.coords for p in map(geometry.Point, points)]
+
+    unique = geometry.MultiPoint(points, unique=True)
+
+    assert len(unique) == len(_without_repeats(built))
+    assert [p.coords for p in unique.geoms] == [c for c in _without_repeats(built) if c]
+
+
+@given(st.lists(ROUGH_LINES, max_size=5))
+def test_unique_lines_compare_the_built_lines(lines) -> None:
+    built = [line.coords for line in map(geometry.LineString, lines)]
+
+    unique = geometry.MultiLineString(lines, unique=True)
+
+    assert len(unique) == len(_without_repeats(built))
+    assert [line.coords for line in unique.geoms] == [
+        c for c in _without_repeats(built) if c
+    ]
+
+
+@given(st.lists(ROUGH_POLYGONS, max_size=5))
+def test_unique_polygons_compare_the_built_polygons(polygons) -> None:
+    built = [
+        () if p.is_empty else p.__geo_interface__["coordinates"]
+        for p in (geometry.Polygon(*rings) for rings in polygons)
+    ]
+
+    unique = geometry.MultiPolygon(polygons, unique=True)
+
+    assert len(unique) == len(_without_repeats(built))
+    assert [p.__geo_interface__["coordinates"] for p in unique.geoms] == [
+        c for c in _without_repeats(built) if c
+    ]

@@ -20,12 +20,15 @@
 
 import math
 import warnings
+from collections.abc import Callable
+from collections.abc import Hashable
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
 from types import EllipsisType
 from typing import Any
 from typing import NoReturn
+from typing import TypeVar
 from typing import Union
 from typing import cast
 from typing import overload
@@ -36,9 +39,6 @@ from pygeoif.coordinates import line_points
 from pygeoif.coordinates import normalise_point
 from pygeoif.coordinates import point_values
 from pygeoif.coordinates import polygon_rings
-from pygeoif.coordinates import unique_lines
-from pygeoif.coordinates import unique_points
-from pygeoif.coordinates import unique_polygons
 from pygeoif.coordinates import unpacked
 from pygeoif.exceptions import DimensionError
 from pygeoif.functions import centroid
@@ -58,6 +58,30 @@ from pygeoif.types import PointInputType
 from pygeoif.types import PointType
 from pygeoif.types import PolygonInputType
 from pygeoif.types import PolygonType
+
+_G = TypeVar("_G", bound="_Geometry")
+
+
+def _unique_by(geoms: Iterable[_G], key: Callable[[_G], Hashable]) -> Iterable[_G]:
+    """
+    Remove geometries with the same key, keeping the order of first appearance.
+
+    The key is taken from the geometry as it was built, so that it can not differ
+    from what the constructors make of their input. Empty geometries all have
+    empty coordinates, so only the first of them is kept.
+    """
+    unique: dict[Hashable, _G] = {}
+    for geom in geoms:
+        unique.setdefault(key(geom), geom)
+    return unique.values()
+
+
+def _polygon_key(polygon: "Polygon") -> Hashable:
+    # not Polygon.coords, which tells empty holes apart from no holes
+    if polygon.is_empty:
+        return ()
+    rings = (polygon.exterior, *polygon.interiors)
+    return tuple(ring.coords for ring in rings)
 
 
 class _Geometry:
@@ -780,13 +804,10 @@ class MultiPoint(_MultiGeometry):
           True
 
         """
+        geoms: Iterable[Point] = (Point(*unpacked(normalise_point(p))) for p in points)
         if unique:
-            points = unique_points(points)
-        object.__setattr__(
-            self,
-            "_geoms",
-            tuple(Point(*unpacked(normalise_point(p))) for p in points),
-        )
+            geoms = _unique_by(geoms, lambda point: point.coords)
+        object.__setattr__(self, "_geoms", tuple(geoms))
 
     def __len__(self) -> int:
         """Return the number of points in this MultiPoint."""
@@ -881,9 +902,10 @@ class MultiLineString(_MultiGeometry):
           >>> lines = MultiLineString( [[[0.0, 0.0], [1.0, 2.0]]] )
 
         """
+        geoms: Iterable[LineString] = (LineString(line) for line in lines)
         if unique:
-            lines = unique_lines(lines)
-        object.__setattr__(self, "_geoms", tuple(LineString(line) for line in lines))
+            geoms = _unique_by(geoms, lambda line: line.coords)
+        object.__setattr__(self, "_geoms", tuple(geoms))
 
     def __len__(self) -> int:
         """Return the number of lines in the collection."""
@@ -986,15 +1008,13 @@ class MultiPolygon(_MultiGeometry):
           True
 
         """
-        if unique:
-            polygons = unique_polygons(polygons)
-
         rings = (polygon_rings(polygon) for polygon in polygons)
-        object.__setattr__(
-            self,
-            "_geoms",
-            tuple(Polygon(shell=shell, holes=holes) for shell, holes in rings),
+        geoms: Iterable[Polygon] = (
+            Polygon(shell=shell, holes=holes) for shell, holes in rings
         )
+        if unique:
+            geoms = _unique_by(geoms, _polygon_key)
+        object.__setattr__(self, "_geoms", tuple(geoms))
 
     def __len__(self) -> int:
         """Return the number of polygons in the collection."""

@@ -2,6 +2,10 @@
 
 ## 1.7.0 (unreleased)
 
+- `unique=True` compares the geometries as they are built, so it no longer keeps members which only differ before they are built, such as lines with a repeated or an empty point (#469) or a polygon with an empty hole.
+  All empty members count as equal, so only one of them is kept, which can change `len()`.
+  Every member is built, so an invalid one raises even when it duplicates another.
+- fix lines and rings losing coordinates of points given as an `array.array` which is reused for every point, and accept points which can be read only once, such as generators, without `unique=True`.
 - `MultiPolygon` raises `TypeError` for a polygon with more than two items instead of silently dropping its holes.
   Holes are given in one sequence, `(shell, [hole, hole])`, not as `(shell, hole, hole)` as in the `__geo_interface__`.
 - fix `force_2d`, `force_3d` and `move_coordinates` raising `TypeError` for coordinates which are not `int` or `float`, such as `Decimal` or `Fraction`.
