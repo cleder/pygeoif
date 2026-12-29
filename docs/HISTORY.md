@@ -4,7 +4,7 @@
 
 - document updating the required status checks when Python versions change.
 - pygeoif no longer uses `Polygon.coords`, `LineString.geoms` or the `len()` of multi-part geometries and collections internally (#443).
-  Subclasses which override `coords`, `geoms` or `__len__` no longer change what pygeoif derives from them, such as the WKT, the repr, `has_z` and the equality of collections.
+  Subclass overrides of these accessors no longer change what pygeoif derives from them, such as the WKT, the repr, `has_z` and the equality of collections.
 
 ## 1.7.0 (2026/12/28)
 
