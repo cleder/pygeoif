@@ -112,6 +112,7 @@ source = [
 
 [tool.coverage.run]
 branch = true
+omit = ["tests/test_shapely_conformance.py"]
 
 [tool.isort]
 force_single_line = true

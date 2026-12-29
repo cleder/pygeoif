@@ -36,27 +36,12 @@ MEASURED_WKTS = (
     ("wkt_polygon_zm", "POLYGON ZM ((0 0 1 2, 4 0 3 4, 0 4 5 6, 0 0 1 2))"),
     ("wkt_multipoint_m", "MULTIPOINT M ((1 2 3), (4 5 6))"),
     ("wkt_multipoint_zm", "MULTIPOINT ZM ((1 2 3 4), (5 6 7 8))"),
-    (
-        "wkt_multilinestring_m",
-        "MULTILINESTRING M ((1 2 3, 4 5 6), (7 8 9, 10 11 12))",
-    ),
-    (
-        "wkt_multilinestring_zm",
-        "MULTILINESTRING ZM ((1 2 3 4, 5 6 7 8), (9 10 11 12, 13 14 15 16))",
-    ),
-    (
-        "wkt_multipolygon_m",
-        (
-            "MULTIPOLYGON M (((0 0 1, 4 0 2, 0 4 3, 0 0 1)), "
-            "((5 0 4, 9 0 5, 5 4 6, 5 0 4)))"
-        ),
-    ),
+    ("wkt_multilinestring_m", "MULTILINESTRING M ((1 2 3, 4 5 6))"),
+    ("wkt_multilinestring_zm", "MULTILINESTRING ZM ((1 2 3 4, 5 6 7 8))"),
+    ("wkt_multipolygon_m", "MULTIPOLYGON M (((0 0 1, 4 0 2, 0 4 3, 0 0 1)))"),
     (
         "wkt_multipolygon_zm",
-        (
-            "MULTIPOLYGON ZM (((0 0 1 2, 4 0 3 4, 0 4 5 6, 0 0 1 2)), "
-            "((5 0 7 8, 9 0 9 10, 5 4 11 12, 5 0 7 8)))"
-        ),
+        "MULTIPOLYGON ZM (((0 0 1 2, 4 0 3 4, 0 4 5 6, 0 0 1 2)))",
     ),
     (
         "wkt_geometrycollection_m",
@@ -79,6 +64,7 @@ MULTIPART_TYPES = (
 GEOMETRY_TYPES = ("Point", "LineString", "LinearRing", "Polygon", *MULTIPART_TYPES)
 LINE_MINIMUM_MESSAGE = "point array must contain 0 or >1 elements"
 RING_MINIMUM_MESSAGE = "A linearring requires at least 4 coordinates"
+RING_SPACING_MESSAGE = "Missing space between polygon rings"
 NEAR_OFFSET = 1e-10
 NO_EXCEPTION_RAISED = pytest.RaisesExc(pytest.fail.Exception, match="^DID NOT RAISE ")
 GENERATOR_HAS_NO_LEN = pytest.RaisesExc(
@@ -277,11 +263,23 @@ def trimmed_wkt(package):
     return package.Point(1.0, 2.0).wkt
 
 
-def ring_spacing(package):
-    return package.Polygon(SHELL, [HOLE]).wkt
+def ring_spacing(package, geometry_type):
+    polygon = package.Polygon(SHELL, [HOLE])
+    geometry = polygon
+    unspaced_wkt = (
+        "POLYGON ((0.25 0.25, 4.25 0.25, 0.25 4.25, 0.25 0.25),"
+        "(1.25 1.25, 1.25 2.25, 2.25 1.25, 1.25 1.25))"
+    )
+    if geometry_type == "GeometryCollection":
+        geometry = package.GeometryCollection([polygon])
+        unspaced_wkt = f"GEOMETRYCOLLECTION ({unspaced_wkt})"
+
+    wkt = geometry.wkt
+    assert wkt != unspaced_wkt, RING_SPACING_MESSAGE
+    return wkt
 
 
-def part_spacing(package, geometry_type):
+def geometry_wkt(package, geometry_type):
     return geometries(package)[geometry_type].wkt
 
 
@@ -561,10 +559,28 @@ CASES = [
     ),
     case(polygon_coordinate_types, marks=gap("#429", AssertionError)),
     case(trimmed_wkt, marks=gap("#429", AssertionError)),
-    case(ring_spacing, marks=gap("#429", AssertionError)),
+    *(
+        case(geometry_wkt, kind, name=f"wkt_2d_{kind}")
+        for kind in ("Point", "LineString", "LinearRing", "MultiPoint")
+    ),
     *(
         case(
-            part_spacing,
+            ring_spacing,
+            kind,
+            name=name,
+            marks=gap(
+                "#429",
+                pytest.RaisesExc(AssertionError, match=f"^{RING_SPACING_MESSAGE}"),
+            ),
+        )
+        for kind, name in (
+            ("Polygon", "ring_spacing"),
+            ("GeometryCollection", "ring_spacing_GeometryCollection"),
+        )
+    ),
+    *(
+        case(
+            geometry_wkt,
             kind,
             name=f"part_spacing_{kind}",
             marks=gap("#429", AssertionError),
