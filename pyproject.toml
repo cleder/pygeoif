@@ -53,9 +53,15 @@ complexity = [
     "lizard",
     "radon",
 ]
+conformance = [
+    "pygeoif[tests]",
+    "pytest>=8.4",
+    "shapely>=2.1",
+]
 dev = [
     "pre-commit",
     "pygeoif[complexity]",
+    "pygeoif[conformance]",
     "pygeoif[linting]",
     "pygeoif[mutation]",
     "pygeoif[tests]",
@@ -107,6 +113,9 @@ source = [
 
 [tool.coverage.run]
 branch = true
+omit = [
+    "tests/test_shapely_conformance.py",
+]
 
 [tool.isort]
 force_single_line = true

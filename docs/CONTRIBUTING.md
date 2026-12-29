@@ -34,6 +34,8 @@ ty check pygeoif tests
 zuban check pygeoif
 ```
 
+Run the Shapely conformance suite with `pytest tests/test_shapely_conformance.py` after installing `.[conformance]`.
+
 ## Adding or dropping Python versions
 
 The branch protection rules of `main` and `develop` each list the required status checks by name, and those names contain the Python version, for example `cpython (3.11)`, `pypy (pypy-3.12)` or `static-tests (3.14)`.
