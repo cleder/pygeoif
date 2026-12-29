@@ -12,7 +12,9 @@ from pygeoif import factories
 from pygeoif import geometry
 from pygeoif.feature import Feature
 from pygeoif.feature import FeatureCollection
+from pygeoif.hypothesis.strategies import line_strings
 from pygeoif.hypothesis.strategies import multi_polygons
+from pygeoif.hypothesis.strategies import polygons
 
 SHELL = ((0, 0), (0, 4), (4, 4), (4, 0))
 HOLE = ((1, 1), (1, 2), (2, 1))
@@ -122,6 +124,28 @@ def test_geometry_constructors(
     expected = repr(factory(*args, **kwargs))
     _disable_accessors(monkeypatch)
     assert repr(factory(*args, **kwargs)) == expected
+
+
+@pytest.mark.filterwarnings("ignore:The convex Hull will only return the projection")
+@settings(max_examples=10, deadline=None)
+@given(line_strings(max_points=4), polygons(max_points=4, max_interiors=1))
+def test_generated_geometries(
+    line: geometry.LineString,
+    polygon: geometry.Polygon,
+) -> None:
+    def observe() -> tuple[object, ...]:
+        multiline = geometry.MultiLineString.from_linestrings(line, line, unique=True)
+        multipolygon = geometry.MultiPolygon.from_polygons(
+            polygon,
+            polygon,
+            unique=True,
+        )
+        return _observe(geometry.GeometryCollection((multiline, multipolygon)))
+
+    expected = observe()
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        _disable_accessors(monkeypatch)
+        assert observe() == expected
 
 
 @settings(max_examples=3)

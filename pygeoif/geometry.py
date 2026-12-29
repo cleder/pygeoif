@@ -76,19 +76,6 @@ def _unique_by(geoms: Iterable[_G], key: Callable[[_G], Hashable]) -> Iterable[_
     return unique.values()
 
 
-def _polygon_coords(polygon: "Polygon") -> PolygonType:
-    """Return the shell and the holes, for internal use instead of Polygon.coords."""
-    if polygon._geoms[1]:  # noqa: SLF001
-        return cast(
-            "PolygonType",
-            (
-                polygon.exterior.coords,
-                tuple(interior.coords for interior in polygon.interiors if interior),
-            ),
-        )
-    return cast("PolygonType", (polygon.exterior.coords,))
-
-
 def _polygon_key(polygon: "Polygon") -> Hashable:
     # not Polygon.coords, which tells empty holes apart from no holes
     rings = (polygon.exterior, *polygon.interiors)
@@ -622,7 +609,7 @@ class Polygon(_Geometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}{_polygon_coords(self)}"
+        return f"{self.geom_type}{self._coords}"
 
     @property
     def exterior(self) -> LinearRing:
@@ -651,7 +638,19 @@ class Polygon(_Geometry):
 
         Note that this is not implemented in Shapely.
         """
-        return _polygon_coords(self)
+        return self._coords
+
+    @property
+    def _coords(self) -> PolygonType:
+        if self._geoms[1]:
+            return cast(
+                "PolygonType",
+                (
+                    self.exterior.coords,
+                    tuple(interior.coords for interior in self.interiors if interior),
+                ),
+            )
+        return cast("PolygonType", (self.exterior.coords,))
 
     @property
     @override
@@ -1025,7 +1024,8 @@ class MultiPolygon(_MultiGeometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}({tuple(map(_polygon_coords, self.geoms))})"
+        coords = tuple(poly._coords for poly in self.geoms)  # noqa: SLF001
+        return f"{self.geom_type}({coords})"
 
     @property
     @override
@@ -1053,7 +1053,7 @@ class MultiPolygon(_MultiGeometry):
     @classmethod
     def from_polygons(cls, *args: Polygon, unique: bool = False) -> "MultiPolygon":
         """Create a MultiPolygon from Polygons."""
-        return cls([_polygon_coords(poly) for poly in args], unique=unique)
+        return cls([poly._coords for poly in args], unique=unique)  # noqa: SLF001
 
     @classmethod
     @override
