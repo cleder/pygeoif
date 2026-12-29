@@ -79,6 +79,7 @@ tests = [
     "more_itertools",
     "pytest",
     "pytest-cov",
+    "pytest-xdist",
 ]
 typing = [
     "hypothesis",
