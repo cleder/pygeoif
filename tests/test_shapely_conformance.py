@@ -8,6 +8,7 @@ marker to keep the scenario passing.
 
 from importlib import import_module
 from math import nan
+from re import escape
 from types import SimpleNamespace
 
 import pytest
@@ -20,8 +21,55 @@ shapely = pytest.importorskip("shapely", minversion="2.1")
 
 SHELL = ((0.25, 0.25), (4.25, 0.25), (0.25, 4.25), (0.25, 0.25))
 HOLE = ((1.25, 1.25), (1.25, 2.25), (2.25, 1.25), (1.25, 1.25))
+INTEGER_SHELL = ((0, 0), (4, 0), (0, 4), (0, 0))
+INTEGER_HOLE = ((1, 1), (1, 2), (2, 1), (1, 1))
+SHORT_LINE = ((1.25, 2.5),)
+SHORT_RING = ((1.25, 2.5), (3.25, 4.5))
 POINT_M = "POINT M (1.25 2.5 3.75)"
 POINT_ZM = "POINT ZM (1.25 2.5 3.75 4.5)"
+MEASURED_WKTS = (
+    ("wkt_m", POINT_M),
+    ("wkt_zm", POINT_ZM),
+    ("wkt_linestring_m", "LINESTRING M (1 2 3, 4 5 6)"),
+    ("wkt_linestring_zm", "LINESTRING ZM (1 2 3 4, 5 6 7 8)"),
+    ("wkt_polygon_m", "POLYGON M ((0 0 1, 4 0 2, 0 4 3, 0 0 1))"),
+    ("wkt_polygon_zm", "POLYGON ZM ((0 0 1 2, 4 0 3 4, 0 4 5 6, 0 0 1 2))"),
+    ("wkt_multipoint_m", "MULTIPOINT M ((1 2 3), (4 5 6))"),
+    ("wkt_multipoint_zm", "MULTIPOINT ZM ((1 2 3 4), (5 6 7 8))"),
+    (
+        "wkt_multilinestring_m",
+        "MULTILINESTRING M ((1 2 3, 4 5 6), (7 8 9, 10 11 12))",
+    ),
+    (
+        "wkt_multilinestring_zm",
+        "MULTILINESTRING ZM ((1 2 3 4, 5 6 7 8), (9 10 11 12, 13 14 15 16))",
+    ),
+    (
+        "wkt_multipolygon_m",
+        (
+            "MULTIPOLYGON M (((0 0 1, 4 0 2, 0 4 3, 0 0 1)), "
+            "((5 0 4, 9 0 5, 5 4 6, 5 0 4)))"
+        ),
+    ),
+    (
+        "wkt_multipolygon_zm",
+        (
+            "MULTIPOLYGON ZM (((0 0 1 2, 4 0 3 4, 0 4 5 6, 0 0 1 2)), "
+            "((5 0 7 8, 9 0 9 10, 5 4 11 12, 5 0 7 8)))"
+        ),
+    ),
+    (
+        "wkt_geometrycollection_m",
+        "GEOMETRYCOLLECTION M (POINT M (1 2 3), LINESTRING M (4 5 6, 7 8 9))",
+    ),
+    (
+        "wkt_geometrycollection_zm",
+        (
+            "GEOMETRYCOLLECTION ZM (POINT ZM (1 2 3 4), "
+            "LINESTRING ZM (5 6 7 8, 9 10 11 12))"
+        ),
+    ),
+)
 MULTIPART_TYPES = (
     "MultiPoint",
     "MultiLineString",
@@ -30,10 +78,21 @@ MULTIPART_TYPES = (
 )
 GEOMETRY_TYPES = ("Point", "LineString", "LinearRing", "Polygon", *MULTIPART_TYPES)
 LINE_MINIMUM_MESSAGE = "point array must contain 0 or >1 elements"
+RING_MINIMUM_MESSAGE = "A linearring requires at least 4 coordinates"
 NEAR_OFFSET = 1e-10
-M_REJECTED = pytest.RaisesExc(
-    WKTParserError,
-    match=r"^Cannot parse POINT Z?M \([^)]*\): M values are not supported$",
+NO_EXCEPTION_RAISED = pytest.RaisesExc(pytest.fail.Exception, match="^DID NOT RAISE ")
+GENERATOR_HAS_NO_LEN = pytest.RaisesExc(
+    TypeError,
+    match=r"^object of type 'generator' has no len\(\)$",
+)
+MISSING_POLYGON_MODULE = pytest.RaisesExc(
+    ModuleNotFoundError,
+    match=r"^No module named 'pygeoif\.geometry\.polygon'; "
+    r"'pygeoif\.geometry' is not a package$",
+)
+MISSING_ERRORS_MODULE = pytest.RaisesExc(
+    ModuleNotFoundError,
+    match=r"^No module named 'pygeoif\.errors'$",
 )
 
 
@@ -51,6 +110,32 @@ def missing(geometry_type, attribute):
     # implemented property fail the case.
     message = f"^'{geometry_type}' object has no attribute '{attribute}'$"
     return pytest.RaisesExc(AttributeError, match=message)
+
+
+def missing_module_attribute(module, attribute):
+    message = f"module '{module}' has no attribute '{attribute}'"
+    return pytest.RaisesExc(AttributeError, match=f"^{escape(message)}$")
+
+
+def unexpected_keyword(function, keyword):
+    message = f"{function}() got an unexpected keyword argument '{keyword}'"
+    return pytest.RaisesExc(TypeError, match=f"^{escape(message)}$")
+
+
+def m_rejected(wkt):
+    message = f"Cannot parse {wkt}: M values are not supported"
+    return pytest.RaisesExc(WKTParserError, match=f"^{escape(message)}$")
+
+
+def any_exception(*matchers: pytest.RaisesExc[BaseException]):
+    # xfail accepts one RaisesExc or a tuple of exception types.
+    return pytest.RaisesExc(check=lambda error: any(m.matches(error) for m in matchers))
+
+
+MISSING_ORIENT = (
+    MISSING_POLYGON_MODULE,
+    missing_module_attribute("pygeoif.geometry.polygon", "orient"),
+)
 
 
 def case(scenario, *args: object, name=None, marks=(), approximate=False):
@@ -86,6 +171,7 @@ def geometries(package, offset=0.0):
 
 
 def common_properties(package):
+    """Return geometry type, bounds, emptiness and has_z for each fixture."""
     return tuple(
         (geom.geom_type, geom.bounds, geom.is_empty, geom.has_z)
         for offset in (0.0, NEAR_OFFSET)
@@ -139,8 +225,8 @@ def mapping(package):
     return result["type"], result["coordinates"]
 
 
-def force_dimensions(package):
-    point = package.Point(1.25, 2.5)
+def force_dimensions(package, coords):
+    point = package.Point(*coords)
     elevated = package.force_3d(point, z=3.75)
     return tuple(elevated.coords), tuple(package.force_2d(elevated).coords)
 
@@ -149,10 +235,10 @@ def box(package, path):
     return resolve(package, path)(0.25, 0.25, 4.25, 4.25).bounds
 
 
-def orient(package, kwargs):
-    polygon = package.Polygon(SHELL)
+def orient(package, shell, hole, kwargs):
+    polygon = package.Polygon(shell, [hole])
     oriented = resolve(package, "geometry.polygon.orient")(polygon, **kwargs)
-    return oriented.exterior.is_ccw
+    return oriented.exterior.is_ccw, tuple(ring.is_ccw for ring in oriented.interiors)
 
 
 def force_geometry_keyword(package, path):
@@ -172,6 +258,19 @@ def coordinate_types(package):
     point = package.Point(1, 2, 3)
     values = (*point.coords[0], point.x, point.y, point.z)
     return tuple(type(value) for value in values)
+
+
+def line_coordinate_types(package, geometry_type):
+    geometry = resolve(package, geometry_type)(INTEGER_SHELL)
+    return tuple(tuple(type(value) for value in point) for point in geometry.coords)
+
+
+def polygon_coordinate_types(package):
+    polygon = package.Polygon(INTEGER_SHELL, [INTEGER_HOLE])
+    return tuple(
+        tuple(tuple(type(value) for value in point) for point in ring.coords)
+        for ring in (polygon.exterior, *polygon.interiors)
+    )
 
 
 def trimmed_wkt(package):
@@ -212,8 +311,8 @@ def polygon_coords_raise(package):
         _ = polygon.coords
 
 
-def consecutive_duplicates(package):
-    return tuple(package.LineString([(1.25, 2.5), (1.25, 2.5), (3.25, 4.5)]).coords)
+def consecutive_duplicates(package, geometry_type, args):
+    return geo_interface(resolve(package, geometry_type)(*args))
 
 
 def minimum_error(package, reference_error, message):
@@ -224,16 +323,22 @@ def minimum_error(package, reference_error, message):
 
 def line_minimum(package):
     with minimum_error(package, shapely.errors.GEOSException, LINE_MINIMUM_MESSAGE):
-        package.LineString([(1.25, 2.5)])
+        package.LineString(SHORT_LINE)
 
 
 def ring_minimum(package):
-    with minimum_error(
-        package,
-        ValueError,
-        "A linearring requires at least 4 coordinates",
-    ):
-        package.LinearRing([(1.25, 2.5), (3.25, 4.5)])
+    with minimum_error(package, ValueError, RING_MINIMUM_MESSAGE):
+        package.LinearRing(SHORT_RING)
+
+
+def polygon_minimum(package, shell, holes):
+    with minimum_error(package, ValueError, RING_MINIMUM_MESSAGE):
+        package.Polygon(shell, holes)
+
+
+def multiline_minimum(package):
+    with minimum_error(package, shapely.errors.GEOSException, LINE_MINIMUM_MESSAGE):
+        package.MultiLineString([SHELL[:3], SHORT_LINE])
 
 
 def invalid_wkt_minimum(package, wkt, message):
@@ -356,72 +461,105 @@ CASES = [
     case(point_immutable, (1, 2), name="integer_point_immutable"),
     case(point_immutable, (1.0, 2.0), name="float_point_immutable"),
     case(from_wkt),
-    case(force_dimensions),
+    case(force_dimensions, (1.25, 2.5)),
+    case(force_dimensions, (1.25, 2.5, -4.5), name="force_dimensions_existing_z"),
     case(equal_geometries),
     case(common_properties),
-    case(shape_from_three_coordinates, marks=gap("#427", AttributeError)),
-    case(mapping, marks=gap("#427", AttributeError)),
+    case(
+        shape_from_three_coordinates,
+        marks=gap("#427", missing_module_attribute("pygeoif.geometry", "shape")),
+    ),
+    case(
+        mapping,
+        marks=gap("#427", missing_module_attribute("pygeoif.geometry", "mapping")),
+    ),
     case(
         box,
         "geometry.box",
         name="geometry_box",
-        marks=gap("#427", AttributeError),
+        marks=gap("#427", missing_module_attribute("pygeoif.geometry", "box")),
     ),
     case(
         box,
         "box",
         name="top_level_box",
-        marks=gap("#427", AttributeError),
+        marks=gap("#427", missing_module_attribute("pygeoif", "box")),
     ),
     case(
         orient,
+        SHELL[::-1],
+        HOLE[::-1],
         {},
-        marks=gap("#427", (ModuleNotFoundError, AttributeError)),
+        marks=gap("#427", any_exception(*MISSING_ORIENT)),
     ),
     case(
         orient,
+        SHELL,
+        HOLE,
         {"sign": -1.0},
         name="orient_sign",
         marks=gap(
             "#427",
-            (ModuleNotFoundError, AttributeError, TypeError, AssertionError),
+            any_exception(*MISSING_ORIENT, unexpected_keyword("orient", "sign")),
         ),
     ),
     case(
         force_geometry_keyword,
         "force_2d",
         name="force_2d_geometry_keyword",
-        marks=gap("#427", TypeError),
+        marks=gap("#427", unexpected_keyword("force_2d", "geometry")),
     ),
     case(
         force_geometry_keyword,
         "force_3d",
         name="force_3d_geometry_keyword",
-        marks=gap("#427", TypeError),
+        marks=gap("#427", unexpected_keyword("force_3d", "geometry")),
     ),
-    case(
-        error_name,
-        "errors.ShapelyError",
-        name="shapely_error",
-        marks=gap("#428", (ModuleNotFoundError, AttributeError)),
-    ),
-    case(
-        error_name,
-        "errors.GEOSException",
-        name="geos_exception",
-        marks=gap("#428", (ModuleNotFoundError, AttributeError)),
-    ),
-    case(
-        error_name,
-        "errors.DimensionError",
-        name="dimension_error",
-        marks=gap("#428", (ModuleNotFoundError, AttributeError)),
+    *(
+        case(
+            error_name,
+            f"errors.{attribute}",
+            name=name,
+            marks=gap(
+                "#428",
+                any_exception(
+                    MISSING_ERRORS_MODULE,
+                    missing_module_attribute("pygeoif.errors", attribute),
+                ),
+            ),
+        )
+        for attribute, name in (
+            ("ShapelyError", "shapely_error"),
+            ("GEOSException", "geos_exception"),
+            ("DimensionError", "dimension_error"),
+        )
     ),
     case(
         invalid_wkt_caught_by_geos_exception,
-        marks=gap("#428", (ModuleNotFoundError, AttributeError, WKTParserError)),
+        marks=gap(
+            "#428",
+            any_exception(
+                MISSING_ERRORS_MODULE,
+                missing_module_attribute("pygeoif.errors", "GEOSException"),
+                pytest.RaisesExc(
+                    WKTParserError,
+                    match=r"^Cannot parse POINT \(BROKEN\): "
+                    r"A point needs two or three coordinates$",
+                ),
+            ),
+        ),
     ),
     case(coordinate_types, marks=gap("#429", AssertionError)),
+    *(
+        case(
+            line_coordinate_types,
+            kind,
+            name=f"coordinate_types_{kind}",
+            marks=gap("#429", AssertionError),
+        )
+        for kind in ("LineString", "LinearRing")
+    ),
+    case(polygon_coordinate_types, marks=gap("#429", AssertionError)),
     case(trimmed_wkt, marks=gap("#429", AssertionError)),
     case(ring_spacing, marks=gap("#429", AssertionError)),
     *(
@@ -438,38 +576,72 @@ CASES = [
             geoms_sequence,
             kind,
             name=f"geoms_sequence_{kind}",
-            marks=gap("#430", TypeError),
+            marks=gap("#430", GENERATOR_HAS_NO_LEN),
         )
         for kind in MULTIPART_TYPES
     ),
-    case(interiors_sequence, marks=gap("#430", TypeError)),
+    case(interiors_sequence, marks=gap("#430", GENERATOR_HAS_NO_LEN)),
     case(line_has_geoms, marks=gap("#430", AssertionError)),
     *(
         case(
             no_multipart_len,
             kind,
             name=f"no_len_{kind}",
-            marks=gap("#430", pytest.fail.Exception),
+            marks=gap("#430", NO_EXCEPTION_RAISED),
         )
         for kind in MULTIPART_TYPES
     ),
-    case(polygon_coords_raise, marks=gap("#430", pytest.fail.Exception)),
-    case(consecutive_duplicates, marks=gap("#431", AssertionError)),
-    case(line_minimum, marks=gap("#431", pytest.fail.Exception)),
-    case(ring_minimum, marks=gap("#431", pytest.fail.Exception)),
+    case(polygon_coords_raise, marks=gap("#430", NO_EXCEPTION_RAISED)),
+    *(
+        case(
+            consecutive_duplicates,
+            kind,
+            args,
+            name=name,
+            marks=gap("#431", AssertionError),
+        )
+        for kind, args, name in (
+            ("LineString", (SHELL[:1] + SHELL[:3],), "consecutive_duplicates"),
+            ("LinearRing", (SHELL[:1] + SHELL,), "consecutive_duplicates_ring"),
+            ("Polygon", (SHELL[:1] + SHELL, [HOLE]), "consecutive_duplicates_shell"),
+            ("Polygon", (SHELL, [HOLE[:1] + HOLE]), "consecutive_duplicates_hole"),
+            (
+                "MultiLineString",
+                ([SHELL[:3], HOLE[:1] + HOLE[:3]],),
+                "consecutive_duplicates_multiline",
+            ),
+        )
+    ),
+    case(line_minimum, marks=gap("#431", NO_EXCEPTION_RAISED)),
+    case(ring_minimum, marks=gap("#431", NO_EXCEPTION_RAISED)),
+    case(
+        polygon_minimum,
+        SHORT_RING,
+        [],
+        name="polygon_shell_minimum",
+        marks=gap("#431", NO_EXCEPTION_RAISED),
+    ),
+    case(
+        polygon_minimum,
+        SHELL,
+        [SHORT_RING],
+        name="polygon_hole_minimum",
+        marks=gap("#431", NO_EXCEPTION_RAISED),
+    ),
+    case(multiline_minimum, marks=gap("#431", NO_EXCEPTION_RAISED)),
     case(
         invalid_wkt_minimum,
         "LINESTRING (1.25 2.5)",
         LINE_MINIMUM_MESSAGE,
         name="wkt_line_minimum",
-        marks=gap("#431", pytest.fail.Exception),
+        marks=gap("#431", NO_EXCEPTION_RAISED),
     ),
     case(
         invalid_wkt_minimum,
         "LINEARRING (1.25 2.5, 1.25 2.5)",
         "Invalid number of points in LinearRing",
         name="wkt_ring_minimum",
-        marks=gap("#431", pytest.fail.Exception),
+        marks=gap("#431", NO_EXCEPTION_RAISED),
     ),
     case(point_from_pair),
     case(line_from_points),
@@ -479,7 +651,13 @@ CASES = [
             built_from_line,
             kind,
             name=f"{kind}_from_line",
-            marks=gap("#431", TypeError),
+            marks=gap(
+                "#431",
+                pytest.RaisesExc(
+                    TypeError,
+                    match="^'LineString' object is not iterable$",
+                ),
+            ),
         )
         for kind in ("LineString", "LinearRing", "Polygon", "MultiLineString")
     ),
@@ -517,7 +695,10 @@ CASES = [
             equal_hashes,
             kind,
             name=f"equal_hashes_{kind}",
-            marks=gap("#432", TypeError),
+            marks=gap(
+                "#432",
+                pytest.RaisesExc(TypeError, match=f"^unhashable type: '{kind}'$"),
+            ),
         )
         for kind in GEOMETRY_TYPES
     ),
@@ -547,35 +728,33 @@ CASES = [
         for kind in GEOMETRY_TYPES
     ),
     case(ordinary_has_m, marks=gap("#434", missing("Point", "has_m"))),
-    case(measured_dimensions, marks=gap("#434", M_REJECTED)),
-    case(measure_value, marks=gap("#434", M_REJECTED)),
+    case(measured_dimensions, marks=gap("#434", m_rejected(POINT_M))),
+    case(measure_value, marks=gap("#434", m_rejected(POINT_M))),
     case(
         zm_dimensions_and_values,
-        marks=gap("#434", M_REJECTED),
+        marks=gap("#434", m_rejected(POINT_ZM)),
     ),
-    case(
-        measured_wkt,
-        POINT_M,
-        name="wkt_m",
-        marks=gap("#434", M_REJECTED),
+    *(
+        case(measured_wkt, wkt, name=name, marks=gap("#434", m_rejected(wkt)))
+        for name, wkt in MEASURED_WKTS
     ),
-    case(
-        measured_wkt,
-        POINT_ZM,
-        name="wkt_zm",
-        marks=gap("#434", M_REJECTED),
-    ),
-    case(measured_geo_interface, marks=gap("#434", M_REJECTED)),
+    case(measured_geo_interface, marks=gap("#434", m_rejected(POINT_M))),
     case(
         shape_from_measured_point,
-        marks=gap("#434", M_REJECTED),
+        marks=gap("#434", m_rejected(POINT_M)),
     ),
 ]
 
 
+def reference_case(param):
+    # Unpack in the order set by case(), discarding comparison-only metadata.
+    scenario, args, _approximate = param.values
+    return pytest.param(scenario, args, id=param.id)
+
+
 @pytest.mark.parametrize(
     ("scenario", "args"),
-    [pytest.param(*param.values[:2], id=param.id) for param in CASES],
+    [reference_case(param) for param in CASES],
 )
 def test_shapely_reference(scenario, args) -> None:
     """Run the scenario on Shapely, where no failure is expected."""
