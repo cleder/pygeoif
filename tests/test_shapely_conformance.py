@@ -65,6 +65,7 @@ GEOMETRY_TYPES = ("Point", "LineString", "LinearRing", "Polygon", *MULTIPART_TYP
 LINE_MINIMUM_MESSAGE = "point array must contain 0 or >1 elements"
 RING_MINIMUM_MESSAGE = "A linearring requires at least 4 coordinates"
 RING_SPACING_MESSAGE = "Missing space between polygon rings"
+KNOWN_RESULT_MESSAGE = "Got the known pygeoif result"
 NEAR_OFFSET = 1e-10
 NO_EXCEPTION_RAISED = pytest.RaisesExc(pytest.fail.Exception, match="^DID NOT RAISE ")
 GENERATOR_HAS_NO_LEN = pytest.RaisesExc(
@@ -89,6 +90,18 @@ def resolve(package, path):
 
 def gap(ticket, raises):
     return pytest.mark.xfail(strict=True, reason=ticket, raises=raises)
+
+
+KNOWN_RESULT_GAP = gap(
+    "#429",
+    pytest.RaisesExc(AssertionError, match=rf"^{KNOWN_RESULT_MESSAGE}(?:\n|$)"),
+)
+
+
+def check_known_result(actual, known):
+    # Other results still have to match Shapely in the conformance test.
+    assert actual != known, KNOWN_RESULT_MESSAGE
+    return actual
 
 
 def missing(geometry_type, attribute):
@@ -240,10 +253,14 @@ def invalid_wkt_caught_by_geos_exception(package):
         package.from_wkt("POINT (broken)")
 
 
+def typed_values(values):
+    return tuple((value, type(value)) for value in values)
+
+
 def coordinate_types(package):
     point = package.Point(1, 2, 3)
     values = (*point.coords[0], point.x, point.y, point.z)
-    return tuple(type(value) for value in values)
+    return check_known_result(typed_values(values), typed_values((1, 2, 3, 1, 2, 3)))
 
 
 def line_coordinate_types(package, geometry_type):
@@ -253,14 +270,19 @@ def line_coordinate_types(package, geometry_type):
 
 def polygon_coordinate_types(package):
     polygon = package.Polygon(INTEGER_SHELL, [INTEGER_HOLE])
-    return tuple(
-        tuple(tuple(type(value) for value in point) for point in ring.coords)
+    actual = tuple(
+        tuple(typed_values(point) for point in ring.coords)
         for ring in (polygon.exterior, *polygon.interiors)
     )
+    known = tuple(
+        tuple(typed_values(point) for point in ring)
+        for ring in (INTEGER_SHELL, INTEGER_HOLE)
+    )
+    return check_known_result(actual, known)
 
 
 def trimmed_wkt(package):
-    return package.Point(1.0, 2.0).wkt
+    return check_known_result(package.Point(1.0, 2.0).wkt, "POINT (1.0 2.0)")
 
 
 def ring_spacing(package, geometry_type):
@@ -281,6 +303,10 @@ def ring_spacing(package, geometry_type):
 
 def geometry_wkt(package, geometry_type):
     return geometries(package)[geometry_type].wkt
+
+
+def part_spacing(package, geometry_type, unspaced_wkt):
+    return check_known_result(geometry_wkt(package, geometry_type), unspaced_wkt)
 
 
 def geoms_sequence(package, geometry_type):
@@ -547,7 +573,7 @@ CASES = [
             ),
         ),
     ),
-    case(coordinate_types, marks=gap("#429", AssertionError)),
+    case(coordinate_types, marks=KNOWN_RESULT_GAP),
     *(
         case(
             line_coordinate_types,
@@ -557,8 +583,8 @@ CASES = [
         )
         for kind in ("LineString", "LinearRing")
     ),
-    case(polygon_coordinate_types, marks=gap("#429", AssertionError)),
-    case(trimmed_wkt, marks=gap("#429", AssertionError)),
+    case(polygon_coordinate_types, marks=KNOWN_RESULT_GAP),
+    case(trimmed_wkt, marks=KNOWN_RESULT_GAP),
     *(
         case(geometry_wkt, kind, name=f"wkt_2d_{kind}")
         for kind in ("Point", "LineString", "LinearRing", "MultiPoint")
@@ -580,12 +606,28 @@ CASES = [
     ),
     *(
         case(
-            geometry_wkt,
+            part_spacing,
             kind,
+            unspaced_wkt,
             name=f"part_spacing_{kind}",
-            marks=gap("#429", AssertionError),
+            marks=KNOWN_RESULT_GAP,
         )
-        for kind in ("MultiLineString", "MultiPolygon")
+        for kind, unspaced_wkt in (
+            (
+                "MultiLineString",
+                (
+                    "MULTILINESTRING ((0.25 0.25, 5.25 0.75, 0.75 4.25),"
+                    "(6.75 -1.25, 8.25 -0.75, 7.5 2.25))"
+                ),
+            ),
+            (
+                "MultiPolygon",
+                (
+                    "MULTIPOLYGON (((0.25 0.25, 5.25 0.75, 0.75 4.25, 0.25 0.25)),"
+                    "((6.75 -1.25, 8.25 -0.75, 7.5 2.25, 6.75 -1.25)))"
+                ),
+            ),
+        )
     ),
     *(
         case(
