@@ -1,11 +1,33 @@
 """Test Baseclass."""
 
+import copy
+import pickle
 import sys
+from collections.abc import Callable
 from unittest import mock
 
 import pytest
 
 from pygeoif import geometry
+from pygeoif.feature import Feature
+
+
+class LabelledPoint(geometry.Point):
+    """A subclass without slots, defined here as pickle looks it up by name."""
+
+    label: str
+
+    def __init__(self, x: float, y: float, label: str) -> None:
+        """Set the label as the constructors of pygeoif do."""
+        super().__init__(x, y)
+        object.__setattr__(self, "label", label)
+
+
+def _pickled(obj: object) -> object:
+    return pickle.loads(pickle.dumps(obj))  # noqa: S301
+
+
+copies = pytest.mark.parametrize("copied", [copy.copy, copy.deepcopy, _pickled])
 
 
 def test_geometry_interface() -> None:
@@ -157,3 +179,20 @@ def test_delattr(attr, expected_error, expected_error_message) -> None:
     # Act
     with pytest.raises(expected_error, match=f"^{expected_error_message}$"):
         delattr(base_geo, attr)
+
+
+@copies
+def test_copy_subclass(copied: Callable[[LabelledPoint], LabelledPoint]) -> None:
+    result = copied(LabelledPoint(1, 2, "a"))
+
+    assert result.coords == ((1, 2),)
+    assert result.label == "a"
+    with pytest.raises(AttributeError, match=r"cannot be changed$"):
+        result.label = "b"
+
+
+@copies
+def test_copy_feature(copied: Callable[[Feature], Feature]) -> None:
+    feature = Feature(geometry.Point(1, 2), {"name": "a"}, feature_id=1)
+
+    assert copied(feature) == feature

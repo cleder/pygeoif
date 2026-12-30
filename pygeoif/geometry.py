@@ -101,6 +101,15 @@ class _Geometry:
             msg,
         )
 
+    def __setstate__(
+        self,
+        state: tuple[dict[str, Any] | None, dict[str, Any]],
+    ) -> None:
+        """Restore a copied or unpickled geometry without using __setattr__."""
+        attributes, slots = state
+        for name, value in {**(attributes or {}), **slots}.items():
+            object.__setattr__(self, name, value)
+
     def __str__(self) -> str:
         return self.wkt
 
