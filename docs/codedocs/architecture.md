@@ -4,7 +4,7 @@ description: "Understand how pygeoif organizes geometry classes, conversion help
 ---
 
 `pygeoif` keeps its design intentionally small.
-The package root in `pygeoif/__init__.py` re-exports the geometry classes from `pygeoif/geometry.py`, feature wrappers from `pygeoif/feature.py`, and the main conversion helpers from `pygeoif/factories.py`.
+The package root in `pygeoif/__init__.py` re-exports geometry classes and helpers from `pygeoif/geometry.py`, feature wrappers from `pygeoif/feature.py`, and additional helpers from `pygeoif/factories.py`.
 Those layers sit on top of shared types from `pygeoif/types.py`, algorithms from `pygeoif/functions.py`, and a few custom exceptions from `pygeoif/exceptions.py`.
 
 ```mermaid
@@ -27,10 +27,11 @@ graph TD
 ## Module Responsibilities
 
 - `pygeoif/geometry.py` defines the immutable value objects: `Point`, `LineString`, `LinearRing`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, and `GeometryCollection`.
+  It also defines `shape()`, `mapping()`, and `box()`.
 - `pygeoif/functions.py` implements shared computational helpers such as `signed_area()`, `centroid()`, `convex_hull()`, coordinate comparison, and coordinate movement.
 - `pygeoif/traversal.py` walks nested coordinates and geo interfaces, applying a rule to every point.
-- `pygeoif/factories.py` converts between external representations and geometry objects.
-  That includes `shape()`, `mapping()`, `from_wkt()`, `force_2d()`, `force_3d()`, `box()`, and `orient()`.
+- `pygeoif/factories.py` defines `from_wkt()`, `force_2d()`, `force_3d()`, and `orient()`.
+  It also re-exports `shape()`, `mapping()`, and `box()` from `pygeoif/geometry.py`.
 - `pygeoif/feature.py` wraps geometries in GeoJSON-style `Feature` and `FeatureCollection` containers.
 - `pygeoif/types.py` centralizes public type aliases and `TypedDict`/`Protocol` definitions used throughout the package.
 - `pygeoif/hypothesis/strategies.py` builds optional Hypothesis strategies on top of the geometry constructors.
@@ -38,7 +39,7 @@ graph TD
 ## Data Flow
 
 The most common lifecycle starts with external coordinates, a GeoJSON-like mapping, or a WKT string.
-`shape()` and `from_wkt()` parse those inputs in `pygeoif/factories.py`, instantiate the correct class from `pygeoif/geometry.py`, and return an immutable object.
+`shape()` in `pygeoif/geometry.py` and `from_wkt()` in `pygeoif/factories.py` build immutable geometry objects.
 Once a geometry exists, its `.wkt`, `.bounds`, `.convex_hull`, and `.__geo_interface__` properties depend on shared algorithms from `pygeoif/functions.py`.
 Feature wrappers then embed those objects inside `Feature` and `FeatureCollection` containers without changing the underlying geometry.
 
@@ -64,7 +65,7 @@ That decision makes geometry instances reliable value objects: equality, hashing
 
 ### Copying external geometry instead of aliasing it
 
-`shape()` in `pygeoif/factories.py` converts mappings into new geometry objects instead of returning a wrapper over the original structure.
+`shape()` in `pygeoif/geometry.py` converts mappings into new geometry objects.
 The docstring explicitly says coordinates are copied.
 That avoids a common interoperability bug where a library stores someone else’s mutable dictionary and later observes unexpected changes.
 

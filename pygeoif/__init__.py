@@ -21,9 +21,7 @@ from pygeoif.about import __version__  # noqa: F401
 from pygeoif.factories import force_2d
 from pygeoif.factories import force_3d
 from pygeoif.factories import from_wkt
-from pygeoif.factories import mapping
 from pygeoif.factories import orient
-from pygeoif.factories import shape
 from pygeoif.feature import Feature
 from pygeoif.feature import FeatureCollection
 from pygeoif.geometry import GeometryCollection
@@ -34,6 +32,9 @@ from pygeoif.geometry import MultiPoint
 from pygeoif.geometry import MultiPolygon
 from pygeoif.geometry import Point
 from pygeoif.geometry import Polygon
+from pygeoif.geometry import box
+from pygeoif.geometry import mapping
+from pygeoif.geometry import shape
 
 __all__ = [
     "Feature",
@@ -46,6 +47,7 @@ __all__ = [
     "MultiPolygon",
     "Point",
     "Polygon",
+    "box",
     "force_2d",
     "force_3d",
     "from_wkt",
