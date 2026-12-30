@@ -17,11 +17,19 @@
 """Exceptions for pygeoif."""
 
 
-class DimensionError(ValueError):
+class ShapelyError(Exception):
+    """Base class for exceptions shared with the Shapely API."""
+
+
+class GEOSException(ShapelyError):  # noqa: N818
+    """Base class for errors reported as GEOSException by Shapely."""
+
+
+class DimensionError(ValueError, ShapelyError):
     """Geometries must have 2 or 3 dimensions."""
 
 
-class WKTParserError(AttributeError):
+class WKTParserError(AttributeError, GEOSException):
     """WKT not supported or cannot be parsed."""
 
 
