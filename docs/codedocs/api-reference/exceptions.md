@@ -7,8 +7,7 @@ description: "Reference for the custom exception types exported by pygeoif.excep
 
 Import path: `from pygeoif.exceptions import DimensionError, InvalidGeometryError, WKTParserError`
 
-For code shared with Shapely, import `DimensionError`, `GEOSException` and their
-common base `ShapelyError` from `pygeoif.errors`.
+For code shared with Shapely, import `DimensionError`, `GEOSException` and their common base `ShapelyError` from `pygeoif.errors`.
 Switch to `shapely.errors` when using Shapely.
 
 ## Exception Classes
