@@ -47,8 +47,9 @@ class TupleStatePlaceholder(Placeholder):
         return self.__dict__, None
 
 
-def _pickled(obj: object) -> object:
-    return pickle.loads(pickle.dumps(obj))  # noqa: S301
+def _pickled(obj: object, protocol: int = pickle.DEFAULT_PROTOCOL) -> object:
+    """Round-trip only bytes produced here from our own test fixtures."""
+    return pickle.loads(pickle.dumps(obj, protocol=protocol))  # noqa: S301
 
 
 copies = pytest.mark.parametrize("copied", [copy.copy, copy.deepcopy, _pickled])
@@ -208,8 +209,13 @@ def test_delattr(attr, expected_error, expected_error_message) -> None:
 @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
 @given(point=points())
 def test_pickle_protocols(protocol: int, point: geometry.Point) -> None:
-    """Protocols 0 and 1 used to raise TypeError while writing a slotted point."""
-    assert pickle.dumps(point, protocol=protocol)
+    restored = _pickled(point, protocol)
+
+    assert isinstance(restored, geometry.Point)
+    assert restored.coords == point.coords
+    for axis in ("x", "y"):
+        with pytest.raises(AttributeError, match=r"cannot be changed$"):
+            setattr(restored, axis, 0)
 
 
 @copies
