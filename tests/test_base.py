@@ -3,6 +3,7 @@
 import copy
 import pickle
 import sys
+import threading
 from collections.abc import Callable
 from unittest import mock
 
@@ -24,6 +25,21 @@ class LabelledPoint(geometry.Point):
         """Set the label as the constructors of pygeoif do."""
         super().__init__(x, y)
         object.__setattr__(self, "label", label)
+
+
+class DropsLock:
+    """Omit a non-picklable attribute while retaining the rest of the state."""
+
+    def __getstate__(self) -> object:
+        """Filter the lock out of the instance dictionary."""
+        state = super().__getstate__()
+        assert isinstance(state, tuple)
+        attributes, slots = state
+        return {k: v for k, v in attributes.items() if k != "lock"}, slots
+
+
+class LockedPoint(LabelledPoint, DropsLock):
+    """A point with a state hook after _Geometry in the method resolution order."""
 
 
 class Placeholder(geometry._Geometry):
@@ -216,6 +232,35 @@ def test_pickle_protocols(protocol: int, point: geometry.Point) -> None:
     for axis in ("x", "y"):
         with pytest.raises(AttributeError, match=r"cannot be changed$"):
             setattr(restored, axis, 0)
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@pytest.mark.parametrize(
+    "shape",
+    [
+        geometry.LineString(((0, 0), (1, 2))),
+        geometry.Polygon(((0, 0), (1, 0), (1, 1), (0, 0))),
+    ],
+)
+def test_pickle_nested_geometries(protocol: int, shape: geometry._Geometry) -> None:
+    restored = _pickled(shape, protocol)
+
+    assert isinstance(restored, type(shape))
+    assert restored == shape
+
+
+@copies
+def test_copy_respects_mixin_state(
+    copied: Callable[[LockedPoint], LockedPoint],
+) -> None:
+    point = LockedPoint(1, 2, "home")
+    object.__setattr__(point, "lock", threading.Lock())
+
+    restored = copied(point)
+
+    assert restored.coords == point.coords
+    assert restored.label == point.label
+    assert "lock" not in restored.__dict__
 
 
 @copies

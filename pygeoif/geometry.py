@@ -105,7 +105,7 @@ class _Geometry:
     @override
     def __getstate__(self) -> object:
         """Explicitly opt in to pickling slots with protocols 0 and 1."""
-        return object.__getstate__(self)
+        return super().__getstate__()
 
     def __setstate__(
         self,
