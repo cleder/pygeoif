@@ -13,6 +13,12 @@
   Features can be deep-copied and unpickled as well.
   Geometries also support pickle protocols 0 and 1, and subclasses can return `None` for the slot state (#497).
 - expose `shape`, `mapping`, and `box` from `pygeoif.geometry`, and `box` from `pygeoif` (#427).
+- expose `orient` from `pygeoif.geometry.polygon` with Shapely's `sign` parameter (#427).
+  The built-in `True` and `False` keep their meaning, and `ccw=` takes precedence when set to `True` or `False`.
+  Positional numbers are now read as a sign. This reverses the winding for `0` (now counterclockwise) and `-1` (now clockwise).
+  Passing `None` as the sign raises `TypeError` unless `ccw=` sets the direction.
+- breaking: rename the first parameter of `force_2d` and `force_3d` from `context` to `geometry`, as in Shapely (#427).
+  Calls which pass it as `context=` raise `TypeError`.
 
 ## 1.7.0 (2026/12/28)
 

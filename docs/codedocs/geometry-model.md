@@ -3,7 +3,7 @@ title: "Geometry Model"
 description: "Learn how pygeoif represents geometry objects, enforces immutability, and exposes shared geometry behavior."
 ---
 
-The core abstraction in `pygeoif` is the immutable geometry value object defined in `pygeoif/geometry.py`.
+The core abstraction in `pygeoif` is the immutable geometry value object defined in `pygeoif/geometry/__init__.py`.
 Every concrete geometry inherits from the internal `_Geometry` base class, which provides shared behavior such as `.bounds`, `.convex_hull`, `.wkt`, `.__geo_interface__`, truthiness, and equality.
 This abstraction exists so all geometry types can be created, compared, serialized, and transformed with the same mental model even though their coordinate layouts differ.
 
@@ -78,6 +78,6 @@ Also note that a 3D geometry's `convex_hull` works on its XY projection and may 
 `pygeoif` chooses immutability so geometry instances behave predictably in serialization and equality checks. Once a geometry is created, `.wkt`, `.bounds`, and `.__geo_interface__` cannot silently diverge because some other part of the program edited coordinates in place. That makes `Feature` wrappers safer too, because they can hold a geometry reference without worrying about later mutation. The trade-off is that normalization operations such as `force_2d()` or `orient()` always allocate a new geometry instead of modifying the old one, so you need to plan for explicit replacement in your own code.
 </Accordion>
 <Accordion title="Why multi-geometries do not expose a unified .coords property">
-`_MultiGeometry.coords` deliberately raises `NotImplementedError` in `pygeoif/geometry.py`. A single coordinate sequence would blur the semantic boundary between `MultiPoint`, `MultiPolygon`, and `GeometryCollection`, and it would be ambiguous for nested collections. By forcing callers to iterate `geoms`, the library keeps the container shape explicit and prevents accidental flattening of structured data. The trade-off is a little more code when you want to transform a collection, but the result is much clearer and maps cleanly to GeoJSON.
+`_MultiGeometry.coords` deliberately raises `NotImplementedError` in `pygeoif/geometry/__init__.py`. A single coordinate sequence would blur the semantic boundary between `MultiPoint`, `MultiPolygon`, and `GeometryCollection`, and it would be ambiguous for nested collections. By forcing callers to iterate `geoms`, the library keeps the container shape explicit and prevents accidental flattening of structured data. The trade-off is a little more code when you want to transform a collection, but the result is much clearer and maps cleanly to GeoJSON.
 </Accordion>
 </Accordions>

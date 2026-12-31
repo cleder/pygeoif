@@ -3,7 +3,7 @@ title: "Point"
 description: "Reference for pygeoif.Point, the immutable zero-dimensional geometry type."
 ---
 
-`Point` represents a single 2D or 3D coordinate and is defined in `pygeoif/geometry.py`.
+`Point` represents a single 2D or 3D coordinate and is defined in `pygeoif/geometry/__init__.py`.
 Import it from the package root with `from pygeoif import Point` or from the implementation module with `from pygeoif.geometry import Point`.
 
 ## Signature
@@ -12,7 +12,7 @@ Import it from the package root with `from pygeoif import Point` or from the imp
 Point(x: float, y: float, z: Optional[float] = None) -> None
 ```
 
-Source: `pygeoif/geometry.py`
+Source: `pygeoif/geometry/__init__.py`
 
 ## Constructor Parameters
 
@@ -80,7 +80,7 @@ print(point.__geo_interface__)
 
 - Empty points are possible if a coordinate is `None` or `NaN`; in that case `bool(point)` is `False`.
 - Accessing `.z` on a 2D point raises `pygeoif.exceptions.DimensionError`.
-- `Point.__geo_interface__` raises `AttributeError("Empty Geometry")` for empty points, matching the base geometry behavior in `pygeoif/geometry.py`.
+- `Point.__geo_interface__` raises `AttributeError("Empty Geometry")` for empty points, matching the base geometry behavior in `pygeoif/geometry/__init__.py`.
 
 ## Related API
 

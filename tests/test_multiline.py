@@ -217,7 +217,7 @@ def test_duplicate_lines_kept_by_default() -> None:
     Repeated lines are kept unless unique=True is asked for.
 
     Otherwise users and parsed WKT or GeoJSON silently lose lines.
-    Rule: pygeoif/geometry.py, MultiLineString.__init__.
+    Rule: pygeoif/geometry/__init__.py, MultiLineString.__init__.
     """
     line = ((0, 0), (1, 1))
 

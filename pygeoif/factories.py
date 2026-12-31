@@ -65,14 +65,25 @@ def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
     return ring if ring_direction(ring) / s >= 0 else ring[::-1]
 
 
-def orient(polygon: Polygon, ccw: bool = True) -> Polygon:  # noqa: FBT001, FBT002
+def orient(
+    polygon: Polygon,
+    sign: float = 1.0,
+    *,
+    ccw: bool | None = None,
+) -> Polygon:
     """
-    Return a polygon with exteriors and interiors in the right orientation.
+    Return a polygon with the requested ring orientation.
 
-    if ccw is True than the exterior will be in counterclockwise orientation
-    and the interiors will be in clockwise orientation, or
-    the other way round when ccw is False.
+    For numeric signs, the exterior is clockwise if sign < 0.0 and
+    counterclockwise otherwise. True and False request counterclockwise
+    and clockwise exteriors, respectively. The ccw keyword overrides sign
+    when it is set to True or False.
+
+    Holes wind in the opposite direction. Rings with zero area keep their
+    point order.
     """
+    if ccw is None:
+        ccw = sign if isinstance(sign, bool) else not (sign < 0.0)
     shell = get_oriented_ring(polygon.exterior.coords, ccw)
     ccw = not ccw  # flip orientation for holes
     holes = [get_oriented_ring(ring.coords, ccw) for ring in polygon.interiors]
@@ -286,7 +297,7 @@ def _add_z(point: PointType, z: float) -> PointType:
 
 
 def force_2d(
-    context: GeoType | GeoCollectionType,
+    geometry: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
     """
     Force the dimensionality of a geometry to 2D.
@@ -298,14 +309,13 @@ def force_2d(
     >>> force_2d(LineString([(0, 0, 0), (0, 1, 1), (1, 1, 2)]))
     LineString(((0, 0), (0, 1), (1, 1)))
     """
-    if (empty := _empty_geometry(context)) is not None:
+    if (empty := _empty_geometry(geometry)) is not None:
         return empty
-    geometry = mapping(context)
-    return shape(map_geo_interface(geometry, _drop_z))
+    return shape(map_geo_interface(mapping(geometry), _drop_z))
 
 
 def force_3d(
-    context: GeoType | GeoCollectionType,
+    geometry: GeoType | GeoCollectionType,
     z: float = 0,
 ) -> Geometry | GeometryCollection:
     """
@@ -324,10 +334,9 @@ def force_3d(
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
-    if (empty := _empty_geometry(context)) is not None:
+    if (empty := _empty_geometry(geometry)) is not None:
         return empty
-    geometry = mapping(context)
-    return shape(map_geo_interface(geometry, partial(_add_z, z=z)))
+    return shape(map_geo_interface(mapping(geometry), partial(_add_z, z=z)))
 
 
 __all__ = [

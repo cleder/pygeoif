@@ -18,6 +18,7 @@ from pygeoif.exceptions import WKTParserError
 
 pytest.importorskip("pytest", minversion="8.4")  # for RaisesExc in xfail
 shapely = pytest.importorskip("shapely", minversion="2.1")
+numpy = pytest.importorskip("numpy")
 
 SHELL = ((0.25, 0.25), (4.25, 0.25), (0.25, 4.25), (0.25, 0.25))
 HOLE = ((1.25, 1.25), (1.25, 2.25), (2.25, 1.25), (1.25, 1.25))
@@ -72,11 +73,6 @@ GENERATOR_HAS_NO_LEN = pytest.RaisesExc(
     TypeError,
     match=r"^object of type 'generator' has no len\(\)$",
 )
-MISSING_POLYGON_MODULE = pytest.RaisesExc(
-    ModuleNotFoundError,
-    match=r"^No module named 'pygeoif\.geometry\.polygon'; "
-    r"'pygeoif\.geometry' is not a package$",
-)
 
 
 def resolve(package, path):
@@ -107,30 +103,9 @@ def missing(geometry_type, attribute):
     return pytest.RaisesExc(AttributeError, match=message)
 
 
-def missing_module_attribute(module, attribute):
-    message = f"module '{module}' has no attribute '{attribute}'"
-    return pytest.RaisesExc(AttributeError, match=f"^{escape(message)}$")
-
-
-def unexpected_keyword(function, keyword):
-    message = f"{function}() got an unexpected keyword argument '{keyword}'"
-    return pytest.RaisesExc(TypeError, match=f"^{escape(message)}$")
-
-
 def m_rejected(wkt):
     message = f"Cannot parse {wkt}: M values are not supported"
     return pytest.RaisesExc(WKTParserError, match=f"^{escape(message)}$")
-
-
-def any_exception(*matchers: pytest.RaisesExc[BaseException]):
-    # xfail accepts one RaisesExc or a tuple of exception types.
-    return pytest.RaisesExc(check=lambda error: any(m.matches(error) for m in matchers))
-
-
-MISSING_ORIENT = (
-    MISSING_POLYGON_MODULE,
-    missing_module_attribute("pygeoif.geometry.polygon", "orient"),
-)
 
 
 def case(scenario, *args: object, name=None, marks=(), approximate=False):
@@ -230,9 +205,9 @@ def box(package, path):
     return resolve(package, path)(0.25, 0.25, 4.25, 4.25).bounds
 
 
-def orient(package, shell, hole, kwargs):
+def orient(package, shell, hole, kwargs, args=()):
     polygon = package.Polygon(shell, [hole])
-    oriented = resolve(package, "geometry.polygon.orient")(polygon, **kwargs)
+    oriented = resolve(package, "geometry.polygon.orient")(polygon, *args, **kwargs)
     return oriented.exterior.is_ccw, tuple(ring.is_ccw for ring in oriented.interiors)
 
 
@@ -487,36 +462,19 @@ CASES = [
     case(mapping),
     case(box, "geometry.box", name="geometry_box"),
     case(box, "box", name="top_level_box"),
+    case(orient, SHELL[::-1], HOLE[::-1], {}),
+    case(orient, SHELL, HOLE, {"sign": -1.0}, name="orient_sign"),
+    case(orient, SHELL, HOLE, {}, (-1.0,), name="orient_positional_sign"),
     case(
         orient,
         SHELL[::-1],
         HOLE[::-1],
         {},
-        marks=gap("#427", any_exception(*MISSING_ORIENT)),
+        (numpy.bool_(False),),
+        name="orient_numpy_false",
     ),
-    case(
-        orient,
-        SHELL,
-        HOLE,
-        {"sign": -1.0},
-        name="orient_sign",
-        marks=gap(
-            "#427",
-            any_exception(*MISSING_ORIENT, unexpected_keyword("orient", "sign")),
-        ),
-    ),
-    case(
-        force_geometry_keyword,
-        "force_2d",
-        name="force_2d_geometry_keyword",
-        marks=gap("#427", unexpected_keyword("force_2d", "geometry")),
-    ),
-    case(
-        force_geometry_keyword,
-        "force_3d",
-        name="force_3d_geometry_keyword",
-        marks=gap("#427", unexpected_keyword("force_3d", "geometry")),
-    ),
+    case(force_geometry_keyword, "force_2d", name="force_2d_geometry_keyword"),
+    case(force_geometry_keyword, "force_3d", name="force_3d_geometry_keyword"),
     *(
         case(error_name, f"errors.{attribute}", name=name)
         for attribute, name in (

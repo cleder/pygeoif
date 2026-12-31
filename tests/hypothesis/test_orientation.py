@@ -63,12 +63,13 @@ def test_hull_of_a_near_line_is_exact(points) -> None:
     assert _sign(_exact_area([*hull, hull[0]])) == bool(area)
 
 
-@given(st.sampled_from([1e-200, 2.0**-600, 1.0]))
-def test_tiny_clockwise_ring_is_not_ccw(scale) -> None:
+@given(st.sampled_from([1e-200, 2.0**-600, 1.0]), st.floats())
+def test_winding_of_a_tiny_ring_follows_sign(scale, sign) -> None:
     ring = geometry.LinearRing([(0, 0), (0, scale), (scale, 0)])
 
     assert not ring.is_ccw
-    assert factories.orient(geometry.Polygon(ring.coords)).exterior.is_ccw
+    oriented = factories.orient(geometry.Polygon(ring.coords), sign)
+    assert oriented.exterior.is_ccw is (not (sign < 0.0))
 
 
 @given(st.sampled_from([1, -1]), st.sampled_from([1.0, 2.0**-200, 2.0**200]))

@@ -10,17 +10,22 @@ Import paths:
 - `from pygeoif import shape, mapping, box, from_wkt, force_2d, force_3d, orient`
 - `from pygeoif.geometry import shape, mapping, box`
 - `from pygeoif.factories import box`
+- `from pygeoif.geometry.polygon import orient`
 
 ## Public Functions
 
 ### `orient`
 
 ```python
-orient(polygon: Polygon, ccw: bool = True) -> Polygon
+orient(polygon: Polygon, sign: float = 1.0, *, ccw: bool | None = None) -> Polygon
 ```
 
 Returns a new polygon whose exterior and interior rings are oriented consistently.
-When `ccw=True`, the exterior ring is counter-clockwise and holes are clockwise.
+For numeric signs, the exterior is clockwise if `sign < 0.0` and counterclockwise otherwise.
+Boolean values `True` and `False` request a counterclockwise and clockwise exterior, respectively.
+Use `ccw=True` or `ccw=False` to override `sign`.
+Holes wind in the opposite direction.
+Rings with zero area keep their point order.
 
 ### `box`
 
@@ -60,7 +65,7 @@ Returns the object's `__geo_interface__` mapping directly.
 ### `force_2d`
 
 ```python
-force_2d(context: Union[GeoType, GeoCollectionType]) -> Union[Geometry, GeometryCollection]
+force_2d(geometry: Union[GeoType, GeoCollectionType]) -> Union[Geometry, GeometryCollection]
 ```
 
 Drops Z values recursively by rebuilding the geometry from its protocol mapping, keeping only x and y of every point.
@@ -70,7 +75,7 @@ Empty geometries stay empty.
 
 ```python
 force_3d(
-    context: Union[GeoType, GeoCollectionType],
+    geometry: Union[GeoType, GeoCollectionType],
     z: float = 0,
 ) -> Union[Geometry, GeometryCollection]
 ```
@@ -84,14 +89,15 @@ Empty geometries stay empty.
 | Function | Parameter | Type | Default | Description |
 |---|---|---|---|---|
 | `orient` | `polygon` | `Polygon` | — | Polygon to reorient. |
-| `orient` | `ccw` | `bool` | `True` | Exterior winding direction target. |
+| `orient` | `sign` | `float` | `1.0` | Numeric sign for exterior winding. |
+| `orient` | `ccw` | `bool \| None` | `None` | Keyword override for exterior winding. |
 | `box` | `minx`, `miny`, `maxx`, `maxy` | `float` | — | Bounding box limits. |
 | `box` | `ccw` | `bool` | `True` | Output ring winding direction. |
 | `shape` | `context` | `Union[GeoType, GeoCollectionType, GeoInterface, GeoCollectionInterface]` | — | Mapping or protocol object to copy. |
 | `from_wkt` | `geo_str` | `str` | — | WKT string to parse. |
 | `mapping` | `ob` | `Union[GeoType, GeoCollectionType]` | — | Protocol-compatible object to inspect. |
-| `force_2d` | `context` | `Union[GeoType, GeoCollectionType]` | — | Geometry or collection to normalize. |
-| `force_3d` | `context` | `Union[GeoType, GeoCollectionType]` | — | Geometry or collection to normalize. |
+| `force_2d` | `geometry` | `Union[GeoType, GeoCollectionType]` | — | Geometry or collection to normalize. |
+| `force_3d` | `geometry` | `Union[GeoType, GeoCollectionType]` | — | Geometry or collection to normalize. |
 | `force_3d` | `z` | `float` | `0` | Default Z value for 2D coordinates. |
 
 ## Examples

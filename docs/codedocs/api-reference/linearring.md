@@ -4,7 +4,7 @@ description: "Reference for pygeoif.LinearRing, the self-closing ring used by po
 ---
 
 `LinearRing` inherits from `LineString` and represents a closed ring.
-It is implemented in `pygeoif/geometry.py` and exported as `pygeoif.LinearRing`.
+It is implemented in `pygeoif/geometry/__init__.py` and exported as `pygeoif.LinearRing`.
 
 ## Signature
 

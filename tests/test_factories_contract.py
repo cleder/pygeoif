@@ -1,16 +1,59 @@
 """Test what users of the geometry factories rely on, errors included."""
 
+import subprocess
+import sys
+
 import pytest
 
 from pygeoif import factories
 from pygeoif import geometry
+from pygeoif.geometry.polygon import orient
 
 
 def test_force_3d_point_with_given_z() -> None:
     """A 2D point is put at the given altitude, not its negation."""
-    p3d = factories.force_3d(geometry.Point(1, 2), 5)
+    p3d = factories.force_3d(geometry=geometry.Point(1, 2), z=5)
 
     assert p3d == geometry.Point(1, 2, 5)
+
+
+def test_polygon_orient_is_available_after_plain_import() -> None:
+    code = (
+        "import pygeoif\n"
+        "assert pygeoif.geometry.polygon.orient is pygeoif.orient"
+        " is pygeoif.factories.orient"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)  # noqa: S603
+
+
+@pytest.mark.parametrize(
+    ("sign", "ccw", "expected"),
+    [
+        (False, None, False),
+        (True, None, True),
+        (0, None, True),
+        (-0.0, None, True),
+        (float("nan"), None, True),
+        (-1.0, None, False),
+        (-1.0, True, True),
+        (1.0, False, False),
+        (None, True, True),
+    ],
+)
+def test_orient_sign_and_ccw(sign, ccw, expected) -> None:
+    polygon = geometry.Polygon([(0, 0), (4, 0), (0, 4)], [[(1, 1), (1, 2), (2, 1)]])
+
+    oriented = orient(polygon, sign, ccw=ccw)
+
+    assert oriented.exterior.is_ccw is expected
+    assert [ring.is_ccw for ring in oriented.interiors] == [not expected]
+
+
+def test_orient_rejects_none_as_sign() -> None:
+    polygon = geometry.Polygon([(0, 0), (4, 0), (0, 4)])
+
+    with pytest.raises(TypeError, match="not supported"):
+        orient(polygon, None)
 
 
 def test_orient_keeps_zero_area_ring_order() -> None:

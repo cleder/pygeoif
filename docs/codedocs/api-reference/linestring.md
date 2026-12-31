@@ -4,7 +4,7 @@ description: "Reference for pygeoif.LineString, the immutable ordered sequence o
 ---
 
 `LineString` represents a one-dimensional geometry made from an ordered sequence of points.
-It is implemented in `pygeoif/geometry.py` and exported at the package root as `pygeoif.LineString`.
+It is implemented in `pygeoif/geometry/__init__.py` and exported at the package root as `pygeoif.LineString`.
 
 ## Signature
 
@@ -42,7 +42,7 @@ LineString.from_points(*args: Point) -> LineString
 
 ## Behavior
 
-Construction flows through the internal `_set_geoms()` helper in `pygeoif/geometry.py`.
+Construction flows through the internal `_set_geoms()` helper in `pygeoif/geometry/__init__.py`.
 That helper removes consecutive duplicate coordinates with `dedupe()` from `pygeoif/functions.py`, creates `Point` objects, discards empty points, and raises `DimensionError` if dimensions are mixed inside the same line.
 
 ## Examples

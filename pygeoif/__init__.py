@@ -22,7 +22,6 @@ from pygeoif.about import __version__  # noqa: F401
 from pygeoif.factories import force_2d
 from pygeoif.factories import force_3d
 from pygeoif.factories import from_wkt
-from pygeoif.factories import orient
 from pygeoif.feature import Feature
 from pygeoif.feature import FeatureCollection
 from pygeoif.geometry import GeometryCollection
@@ -36,6 +35,7 @@ from pygeoif.geometry import Polygon
 from pygeoif.geometry import box
 from pygeoif.geometry import mapping
 from pygeoif.geometry import shape
+from pygeoif.geometry.polygon import orient
 
 __all__ = [
     "Feature",
