@@ -77,10 +77,6 @@ MISSING_POLYGON_MODULE = pytest.RaisesExc(
     match=r"^No module named 'pygeoif\.geometry\.polygon'; "
     r"'pygeoif\.geometry' is not a package$",
 )
-MISSING_ERRORS_MODULE = pytest.RaisesExc(
-    ModuleNotFoundError,
-    match=r"^No module named 'pygeoif\.errors'$",
-)
 
 
 def resolve(package, path):
@@ -522,39 +518,14 @@ CASES = [
         marks=gap("#427", unexpected_keyword("force_3d", "geometry")),
     ),
     *(
-        case(
-            error_name,
-            f"errors.{attribute}",
-            name=name,
-            marks=gap(
-                "#428",
-                any_exception(
-                    MISSING_ERRORS_MODULE,
-                    missing_module_attribute("pygeoif.errors", attribute),
-                ),
-            ),
-        )
+        case(error_name, f"errors.{attribute}", name=name)
         for attribute, name in (
             ("ShapelyError", "shapely_error"),
             ("GEOSException", "geos_exception"),
             ("DimensionError", "dimension_error"),
         )
     ),
-    case(
-        invalid_wkt_caught_by_geos_exception,
-        marks=gap(
-            "#428",
-            any_exception(
-                MISSING_ERRORS_MODULE,
-                missing_module_attribute("pygeoif.errors", "GEOSException"),
-                pytest.RaisesExc(
-                    WKTParserError,
-                    match=r"^Cannot parse POINT \(BROKEN\): "
-                    r"A point needs two or three coordinates$",
-                ),
-            ),
-        ),
-    ),
+    case(invalid_wkt_caught_by_geos_exception),
     case(coordinate_types, marks=KNOWN_RESULT_GAP),
     *(
         case(
