@@ -7,9 +7,12 @@ from collections.abc import Callable
 from unittest import mock
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif import geometry
 from pygeoif.feature import Feature
+from pygeoif.hypothesis.strategies import points
 
 
 class LabelledPoint(geometry.Point):
@@ -20,6 +23,16 @@ class LabelledPoint(geometry.Point):
     def __init__(self, x: float, y: float, label: str) -> None:
         """Set the label as the constructors of pygeoif do."""
         super().__init__(x, y)
+        object.__setattr__(self, "label", label)
+
+
+class Placeholder(geometry._Geometry):
+    """A subclass which leaves the slot of the base class empty."""
+
+    label: str
+
+    def __init__(self, label: str) -> None:
+        """Set only the label."""
         object.__setattr__(self, "label", label)
 
 
@@ -182,13 +195,27 @@ def test_delattr(attr, expected_error, expected_error_message) -> None:
 
 
 @copies
-def test_copy_subclass(copied: Callable[[LabelledPoint], LabelledPoint]) -> None:
-    result = copied(LabelledPoint(1, 2, "a"))
+@given(point=points(has_z=False), label=st.text())
+def test_copy_subclass(
+    copied: Callable[[LabelledPoint], LabelledPoint],
+    point: geometry.Point,
+    label: str,
+) -> None:
+    result = copied(LabelledPoint(point.x, point.y, label))
 
-    assert result.coords == ((1, 2),)
-    assert result.label == "a"
+    assert result.coords == point.coords
+    assert result.label == label
     with pytest.raises(AttributeError, match=r"cannot be changed$"):
         result.label = "b"
+
+
+@copies
+@given(label=st.text())
+def test_copy_subclass_with_dict_state(
+    copied: Callable[[Placeholder], Placeholder],
+    label: str,
+) -> None:
+    assert copied(Placeholder(label)).label == label
 
 
 @copies

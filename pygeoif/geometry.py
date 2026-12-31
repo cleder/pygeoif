@@ -103,10 +103,11 @@ class _Geometry:
 
     def __setstate__(
         self,
-        state: tuple[dict[str, Any] | None, dict[str, Any]],
+        state: dict[str, Any] | tuple[dict[str, Any] | None, dict[str, Any]],
     ) -> None:
         """Restore a copied or unpickled geometry without using __setattr__."""
-        attributes, slots = state
+        # the state is a plain dict if no slot is set or a subclass returns one
+        attributes, slots = state if isinstance(state, tuple) else (state, {})
         for name, value in {**(attributes or {}), **slots}.items():
             object.__setattr__(self, name, value)
 
