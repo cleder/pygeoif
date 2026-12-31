@@ -3,11 +3,12 @@ title: "Factories"
 description: "Reference for the public conversion and normalization helpers in pygeoif.factories."
 ---
 
-`pygeoif.factories` contains the main conversion helpers that turn external representations into geometry values or normalize existing geometry objects.
+`pygeoif.factories` exports the main conversion helpers that turn external representations into geometry values or normalize existing geometry objects.
 
 Import paths:
 
-- `from pygeoif import shape, mapping, from_wkt, force_2d, force_3d, orient`
+- `from pygeoif import shape, mapping, box, from_wkt, force_2d, force_3d, orient`
+- `from pygeoif.geometry import shape, mapping, box`
 - `from pygeoif.factories import box`
 
 ## Public Functions

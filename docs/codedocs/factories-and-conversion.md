@@ -3,7 +3,7 @@ title: "Factories And Conversion"
 description: "See how pygeoif turns mappings and WKT into geometry objects, normalizes dimensionality, and fixes polygon orientation."
 ---
 
-The conversion layer in `pygeoif/factories.py` is where external representations become immutable geometry instances.
+Conversion helpers in `pygeoif/geometry.py` and `pygeoif/factories.py` turn external representations into immutable geometry instances.
 This concept matters because most real applications do not start with `Point(...)` or `Polygon(...)` literals.
 They start with GeoJSON-like dictionaries from APIs, WKT from databases, or geometry objects from another library.
 `pygeoif` keeps that boundary explicit through a handful of focused helper functions rather than through hidden magic in every class.

@@ -8,6 +8,7 @@
 - pygeoif no longer uses `Polygon.coords`, `LineString.geoms` or the `len()` of multi-part geometries and collections internally (#443).
   Subclass overrides of these accessors no longer change what pygeoif derives from them, such as the WKT, the repr, `has_z` and the equality of collections.
 - add a conformance test against the latest Shapely (#426).
+- expose `shape`, `mapping`, and `box` from `pygeoif.geometry`, and `box` from `pygeoif` (#427).
 
 ## 1.7.0 (2026/12/28)
 

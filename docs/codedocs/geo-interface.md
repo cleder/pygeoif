@@ -30,7 +30,7 @@ Each concrete class fills in the actual coordinates.
 
 `Feature.__geo_interface__` in `pygeoif/feature.py` embeds the wrapped geometry’s protocol output and adds `properties`, `bbox`, and optional `id`.
 `FeatureCollection.__geo_interface__` then aggregates many features.
-On the reverse path, `shape()` in `pygeoif/factories.py` switches on the incoming `type` field, dispatches to the correct class `_from_dict()` constructor, and recursively rebuilds geometry collections.
+On the reverse path, `shape()` in `pygeoif/geometry.py` switches on the incoming `type` field, dispatches to the correct class `_from_dict()` constructor, and recursively rebuilds geometry collections.
 
 ## Basic Usage
 
