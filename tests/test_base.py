@@ -1,11 +1,49 @@
 """Test Baseclass."""
 
+import copy
+import pickle
 import sys
+from collections.abc import Callable
 from unittest import mock
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pygeoif import geometry
+from pygeoif.feature import Feature
+from pygeoif.hypothesis.strategies import points
+
+
+class LabelledPoint(geometry.Point):
+    """A subclass without slots, defined here as pickle looks it up by name."""
+
+    label: str
+
+    def __init__(self, x: float, y: float, label: str) -> None:
+        """Set the label as the constructors of pygeoif do."""
+        super().__init__(x, y)
+        object.__setattr__(self, "label", label)
+
+
+class Placeholder(geometry._Geometry):
+    """A subclass with a read-only label and the slot of the base class empty."""
+
+    def __init__(self, label: str) -> None:
+        """Set only the label."""
+        self.__dict__["label"] = label
+
+    @property
+    def label(self) -> str:
+        """Return the label."""
+        return self.__dict__["label"]
+
+
+def _pickled(obj: object) -> object:
+    return pickle.loads(pickle.dumps(obj))  # noqa: S301
+
+
+copies = pytest.mark.parametrize("copied", [copy.copy, copy.deepcopy, _pickled])
 
 
 def test_geometry_interface() -> None:
@@ -157,3 +195,34 @@ def test_delattr(attr, expected_error, expected_error_message) -> None:
     # Act
     with pytest.raises(expected_error, match=f"^{expected_error_message}$"):
         delattr(base_geo, attr)
+
+
+@copies
+@given(point=points(has_z=False), label=st.text())
+def test_copy_subclass(
+    copied: Callable[[LabelledPoint], LabelledPoint],
+    point: geometry.Point,
+    label: str,
+) -> None:
+    result = copied(LabelledPoint(point.x, point.y, label))
+
+    assert result.coords == point.coords
+    assert result.label == label
+    with pytest.raises(AttributeError, match=r"cannot be changed$"):
+        result.label = "b"
+
+
+@copies
+@given(label=st.text())
+def test_copy_subclass_with_dict_state(
+    copied: Callable[[Placeholder], Placeholder],
+    label: str,
+) -> None:
+    assert copied(Placeholder(label)).label == label
+
+
+@copies
+def test_copy_feature(copied: Callable[[Feature], Feature]) -> None:
+    feature = Feature(geometry.Point(1, 2), {"name": "a"}, feature_id=1)
+
+    assert copied(feature) == feature
