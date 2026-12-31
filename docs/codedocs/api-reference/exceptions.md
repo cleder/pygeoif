@@ -5,12 +5,32 @@ description: "Reference for the custom exception types exported by pygeoif.excep
 
 `pygeoif.exceptions` defines the small set of custom exception classes raised across the package.
 
-Import path: `from pygeoif.exceptions import DimensionError, InvalidGeometryError, WKTParserError`
+Import path: `from pygeoif.exceptions import DimensionError, GeometryError, InvalidGeometryError, ShapelyError, WKTParserError`
 
 For code shared with Shapely, import `DimensionError`, `GEOSException` and their common base `ShapelyError` from `pygeoif.errors`.
+`GEOSException` is the Shapely name for `GeometryError`; pygeoif itself does not use GEOS.
 Switch to `shapely.errors` when using Shapely.
 
 ## Exception Classes
+
+### `ShapelyError`
+
+```python
+class ShapelyError(Exception)
+```
+
+The base class of `GeometryError` and `DimensionError`.
+`except ShapelyError` catches both, including the errors of `from_wkt()`.
+
+### `GeometryError`
+
+```python
+class GeometryError(ShapelyError)
+```
+
+The base class for geometry input which cannot be processed, such as `WKTParserError`.
+It does not include `DimensionError`.
+In `pygeoif.errors` it is also available as `GEOSException`.
 
 ### `DimensionError`
 
@@ -24,7 +44,7 @@ Common cases include accessing `.z` on a 2D point or mixing 2D and 3D coordinate
 ### `WKTParserError`
 
 ```python
-class WKTParserError(AttributeError, GEOSException)
+class WKTParserError(AttributeError, GeometryError)
 ```
 
 Raised by `from_wkt()` when the input WKT is unsupported or cannot be parsed successfully.
