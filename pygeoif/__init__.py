@@ -17,6 +17,7 @@
 #
 """PyGeoIf provides a GeoJSON-like protocol for geo-spatial (GIS) vector data."""
 
+from pygeoif import errors
 from pygeoif.about import __version__  # noqa: F401
 from pygeoif.factories import force_2d
 from pygeoif.factories import force_3d
@@ -46,6 +47,7 @@ __all__ = [
     "MultiPolygon",
     "Point",
     "Polygon",
+    "errors",
     "force_2d",
     "force_3d",
     "from_wkt",
