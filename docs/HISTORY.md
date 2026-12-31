@@ -10,6 +10,7 @@
 - add a conformance test against the latest Shapely (#426).
 - fix `copy.copy`, `copy.deepcopy` and unpickling raising `AttributeError` for all geometries.
   Features can be deep-copied and unpickled as well.
+  Geometries also support pickle protocols 0 and 1, and subclasses can return `None` for the slot state (#497).
 - expose `shape`, `mapping`, and `box` from `pygeoif.geometry`, and `box` from `pygeoif` (#427).
 
 ## 1.7.0 (2026/12/28)

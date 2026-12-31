@@ -39,6 +39,14 @@ class Placeholder(geometry._Geometry):
         return self.__dict__["label"]
 
 
+class TupleStatePlaceholder(Placeholder):
+    """A subclass with custom pickle state."""
+
+    def __getstate__(self) -> tuple[dict[str, str], None]:
+        """Return the instance dictionary and no slot state."""
+        return self.__dict__, None
+
+
 def _pickled(obj: object) -> object:
     return pickle.loads(pickle.dumps(obj))  # noqa: S301
 
@@ -197,6 +205,15 @@ def test_delattr(attr, expected_error, expected_error_message) -> None:
         delattr(base_geo, attr)
 
 
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@given(point=points())
+def test_pickle_protocols(protocol: int, point: geometry.Point) -> None:
+    result = pickle.loads(pickle.dumps(point, protocol=protocol))  # noqa: S301
+
+    assert isinstance(result, geometry.Point)
+    assert result.coords == point.coords
+
+
 @copies
 @given(point=points(has_z=False), label=st.text())
 def test_copy_subclass(
@@ -219,6 +236,7 @@ def test_copy_subclass_with_dict_state(
     label: str,
 ) -> None:
     assert copied(Placeholder(label)).label == label
+    assert copied(TupleStatePlaceholder(label)).label == label
 
 
 @copies
