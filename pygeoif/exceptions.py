@@ -21,15 +21,19 @@ class ShapelyError(Exception):
     """Base class for exceptions shared with the Shapely API."""
 
 
-class GEOSException(ShapelyError):  # noqa: N818
-    """Base class for errors reported as GEOSException by Shapely."""
+class GeometryError(ShapelyError):
+    """
+    Base class for geometry input which cannot be processed.
+
+    Shapely calls this ``GEOSException``, which is its alias in ``pygeoif.errors``.
+    """
 
 
 class DimensionError(ValueError, ShapelyError):
     """Geometries must have 2 or 3 dimensions."""
 
 
-class WKTParserError(AttributeError, GEOSException):
+class WKTParserError(AttributeError, GeometryError):
     """WKT not supported or cannot be parsed."""
 
 
@@ -39,6 +43,8 @@ class InvalidGeometryError(ValueError):
 
 __all__ = [
     "DimensionError",
+    "GeometryError",
     "InvalidGeometryError",
+    "ShapelyError",
     "WKTParserError",
 ]

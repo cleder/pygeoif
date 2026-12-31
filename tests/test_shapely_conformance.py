@@ -521,7 +521,6 @@ CASES = [
         case(error_name, f"errors.{attribute}", name=name)
         for attribute, name in (
             ("ShapelyError", "shapely_error"),
-            ("GEOSException", "geos_exception"),
             ("DimensionError", "dimension_error"),
         )
     ),

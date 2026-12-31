@@ -15,6 +15,7 @@ def test_invalid_wkt_is_caught_as_a_geos_exception(x: int) -> None:
     with pytest.raises(pygeoif.errors.GEOSException) as caught:
         pygeoif.from_wkt(f"POINT ({x} broken)")
 
+    assert pygeoif.errors.GEOSException is exceptions.GeometryError
     assert caught.type is exceptions.WKTParserError
     assert isinstance(caught.value, AttributeError)
     assert isinstance(caught.value, pygeoif.errors.ShapelyError)
