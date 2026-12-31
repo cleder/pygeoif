@@ -220,9 +220,6 @@ builtins-allowed-modules = [
 force-single-line = true
 
 [tool.ruff.lint.per-file-ignores]
-"pygeoif/factories.py" = [
-    "SLF001",
-]
 "pygeoif/geometry.py" = [
     "D417",
     "FBT001",
