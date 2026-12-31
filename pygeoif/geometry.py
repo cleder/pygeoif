@@ -49,6 +49,7 @@ from pygeoif.functions import ring_direction
 from pygeoif.functions import signed_area
 from pygeoif.types import Bounds
 from pygeoif.types import GeoCollectionInterface
+from pygeoif.types import GeoCollectionType
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeomType
 from pygeoif.types import GeoType
@@ -1196,6 +1197,109 @@ class GeometryCollection(_MultiGeometry):
             yield from geom._prepare_hull()  # noqa: SLF001
 
 
+def box(
+    minx: float,
+    miny: float,
+    maxx: float,
+    maxy: float,
+    ccw: bool = True,
+) -> Polygon:
+    """Return a rectangular polygon with configurable normal vector."""
+    coords = [(maxx, miny), (maxx, maxy), (minx, maxy), (minx, miny)]
+    if not ccw:
+        coords.reverse()
+    return Polygon(coords)
+
+
+def shape(
+    context: GeoType | GeoCollectionType | GeoInterface | GeoCollectionInterface,
+) -> Geometry | GeometryCollection:
+    """
+    Return a new geometry with coordinates *copied* from the context.
+
+    Changes to the original context will not be reflected in the
+    geometry object.
+
+    Parameters
+    ----------
+    context :
+        a GeoJSON-like dict, which provides a "type" member describing the type
+        of the geometry and "coordinates" member providing a list of coordinates,
+        or an object which implements __geo_interface__.
+
+    Returns
+    -------
+    Geometry object
+    Example
+    -------
+    Create a Point from GeoJSON, and then create a copy using __geo_interface__.
+    >>> context = {'type': 'Point', 'coordinates': [0, 1]}
+    >>> geom = shape(context)
+    >>> geom.geom_type == 'Point'
+    True
+    >>> geom.wkt
+    'POINT (0 1)'
+    >>> geom2 = shape(geom)
+    >>> geom == geom2
+    True
+
+    """
+    type_map = {
+        "Point": Point,
+        "LineString": LineString,
+        "LinearRing": LinearRing,
+        "Polygon": Polygon,
+        "MultiPoint": MultiPoint,
+        "MultiLineString": MultiLineString,
+        "MultiPolygon": MultiPolygon,
+    }
+    geometry = (
+        cast("GeoInterface | GeoCollectionInterface", context)
+        if isinstance(context, dict)
+        else mapping(cast("GeoType | GeoCollectionType", context))
+    )
+    if not geometry:  # ty: ignore[redundant-condition]
+        msg = (  # zuban: ignore
+            "Object does not implement __geo_interface__"
+        )
+        raise TypeError(msg)
+
+    if constructor := type_map.get(geometry["type"]):
+        return constructor._from_dict(  # noqa: SLF001  # zuban: ignore
+            cast("GeoInterface", geometry),
+        )
+    if geometry["type"] == "GeometryCollection":
+        members = cast("dict[str, Any]", geometry)
+        geometries = [shape(fi) for fi in members["geometries"]]
+        return GeometryCollection(geometries)
+    msg = f"[{geometry['type']} is not implemented"
+    raise NotImplementedError(msg)
+
+
+def mapping(
+    ob: GeoType | GeoCollectionType,
+) -> GeoCollectionInterface | GeoInterface:
+    """
+    Return a GeoJSON-like mapping.
+
+    Parameters
+    ----------
+    ob :
+        An object which implements __geo_interface__.
+
+    Returns
+    -------
+    dict
+    Example
+    -------
+    >>> pt = Point(0, 0)
+    >>> mapping(pt)
+    {'type': 'Point', 'bbox': (0, 0, 0, 0), 'coordinates': (0, 0)}
+
+    """
+    return ob.__geo_interface__
+
+
 __all__ = [
     "Geometry",
     "GeometryCollection",
@@ -1206,4 +1310,7 @@ __all__ = [
     "MultiPolygon",
     "Point",
     "Polygon",
+    "box",
+    "mapping",
+    "shape",
 ]

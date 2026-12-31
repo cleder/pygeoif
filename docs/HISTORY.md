@@ -2,12 +2,15 @@
 
 ## 1.7.1 (unreleased)
 
+- add `ShapelyError`, `GEOSException` and `DimensionError` to `pygeoif.errors` (#428).
+  `except GEOSException` now catches `WKTParserError` from `from_wkt`.
 - document updating the required status checks when Python versions change.
 - pygeoif no longer uses `Polygon.coords`, `LineString.geoms` or the `len()` of multi-part geometries and collections internally (#443).
   Subclass overrides of these accessors no longer change what pygeoif derives from them, such as the WKT, the repr, `has_z` and the equality of collections.
 - add a conformance test against the latest Shapely (#426).
 - fix `copy.copy`, `copy.deepcopy` and unpickling raising `AttributeError` for all geometries.
   Features can be deep-copied and unpickled as well.
+- expose `shape`, `mapping`, and `box` from `pygeoif.geometry`, and `box` from `pygeoif` (#427).
 
 ## 1.7.0 (2026/12/28)
 

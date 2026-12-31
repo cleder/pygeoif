@@ -5,8 +5,15 @@ from types import SimpleNamespace
 
 import pytest
 
+import pygeoif
 from pygeoif import factories
 from pygeoif import geometry
+
+
+def test_geometry_factory_exports() -> None:
+    assert pygeoif.box is factories.box is geometry.box
+    assert pygeoif.mapping is factories.mapping is geometry.mapping
+    assert pygeoif.shape is factories.shape is geometry.shape
 
 
 def test_num_int() -> None:

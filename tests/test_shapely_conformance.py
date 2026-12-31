@@ -77,10 +77,6 @@ MISSING_POLYGON_MODULE = pytest.RaisesExc(
     match=r"^No module named 'pygeoif\.geometry\.polygon'; "
     r"'pygeoif\.geometry' is not a package$",
 )
-MISSING_ERRORS_MODULE = pytest.RaisesExc(
-    ModuleNotFoundError,
-    match=r"^No module named 'pygeoif\.errors'$",
-)
 
 
 def resolve(package, path):
@@ -471,9 +467,7 @@ def measured_geo_interface(package):
 
 def shape_from_measured_point(package):
     point = package.from_wkt(POINT_M)
-    # not through geometry.shape, which is the gap of #427
-    shape = package.shape if package is pygeoif else package.geometry.shape
-    shaped = shape(point.__geo_interface__)
+    shaped = package.geometry.shape(point.__geo_interface__)
     assert shaped.has_z is True
     assert shaped.has_m is False
     return shaped.z
@@ -489,26 +483,10 @@ CASES = [
     case(force_dimensions, (1.25, 2.5, -4.5), name="force_dimensions_existing_z"),
     case(equal_geometries),
     case(common_properties),
-    case(
-        shape_from_three_coordinates,
-        marks=gap("#427", missing_module_attribute("pygeoif.geometry", "shape")),
-    ),
-    case(
-        mapping,
-        marks=gap("#427", missing_module_attribute("pygeoif.geometry", "mapping")),
-    ),
-    case(
-        box,
-        "geometry.box",
-        name="geometry_box",
-        marks=gap("#427", missing_module_attribute("pygeoif.geometry", "box")),
-    ),
-    case(
-        box,
-        "box",
-        name="top_level_box",
-        marks=gap("#427", missing_module_attribute("pygeoif", "box")),
-    ),
+    case(shape_from_three_coordinates),
+    case(mapping),
+    case(box, "geometry.box", name="geometry_box"),
+    case(box, "box", name="top_level_box"),
     case(
         orient,
         SHELL[::-1],
@@ -540,39 +518,14 @@ CASES = [
         marks=gap("#427", unexpected_keyword("force_3d", "geometry")),
     ),
     *(
-        case(
-            error_name,
-            f"errors.{attribute}",
-            name=name,
-            marks=gap(
-                "#428",
-                any_exception(
-                    MISSING_ERRORS_MODULE,
-                    missing_module_attribute("pygeoif.errors", attribute),
-                ),
-            ),
-        )
+        case(error_name, f"errors.{attribute}", name=name)
         for attribute, name in (
             ("ShapelyError", "shapely_error"),
             ("GEOSException", "geos_exception"),
             ("DimensionError", "dimension_error"),
         )
     ),
-    case(
-        invalid_wkt_caught_by_geos_exception,
-        marks=gap(
-            "#428",
-            any_exception(
-                MISSING_ERRORS_MODULE,
-                missing_module_attribute("pygeoif.errors", "GEOSException"),
-                pytest.RaisesExc(
-                    WKTParserError,
-                    match=r"^Cannot parse POINT \(BROKEN\): "
-                    r"A point needs two or three coordinates$",
-                ),
-            ),
-        ),
-    ),
+    case(invalid_wkt_caught_by_geos_exception),
     case(coordinate_types, marks=KNOWN_RESULT_GAP),
     *(
         case(
