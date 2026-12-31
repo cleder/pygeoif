@@ -3,6 +3,7 @@
 import copy
 import pickle
 import sys
+import threading
 from collections.abc import Callable
 from unittest import mock
 
@@ -26,6 +27,21 @@ class LabelledPoint(geometry.Point):
         object.__setattr__(self, "label", label)
 
 
+class DropsLock:
+    """Omit a non-picklable attribute while retaining the rest of the state."""
+
+    def __getstate__(self) -> object:
+        """Filter the lock out of the instance dictionary."""
+        state = super().__getstate__()
+        assert isinstance(state, tuple)
+        attributes, slots = state
+        return {k: v for k, v in attributes.items() if k != "lock"}, slots
+
+
+class LockedPoint(LabelledPoint, DropsLock):
+    """A point with a state hook after _Geometry in the method resolution order."""
+
+
 class Placeholder(geometry._Geometry):
     """A subclass with a read-only label and the slot of the base class empty."""
 
@@ -39,8 +55,17 @@ class Placeholder(geometry._Geometry):
         return self.__dict__["label"]
 
 
-def _pickled(obj: object) -> object:
-    return pickle.loads(pickle.dumps(obj))  # noqa: S301
+class TupleStatePlaceholder(Placeholder):
+    """A subclass with custom pickle state."""
+
+    def __getstate__(self) -> tuple[dict[str, str], None]:
+        """Return the instance dictionary and no slot state."""
+        return self.__dict__, None
+
+
+def _pickled(obj: object, protocol: int = pickle.DEFAULT_PROTOCOL) -> object:
+    """Round-trip only bytes produced here from our own test fixtures."""
+    return pickle.loads(pickle.dumps(obj, protocol=protocol))  # noqa: S301
 
 
 copies = pytest.mark.parametrize("copied", [copy.copy, copy.deepcopy, _pickled])
@@ -197,6 +222,47 @@ def test_delattr(attr, expected_error, expected_error_message) -> None:
         delattr(base_geo, attr)
 
 
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@given(point=points())
+def test_pickle_protocols(protocol: int, point: geometry.Point) -> None:
+    restored = _pickled(point, protocol)
+
+    assert isinstance(restored, geometry.Point)
+    assert restored.coords == point.coords
+    for axis in ("x", "y"):
+        with pytest.raises(AttributeError, match=r"cannot be changed$"):
+            setattr(restored, axis, 0)
+
+
+@pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
+@pytest.mark.parametrize(
+    "shape",
+    [
+        geometry.LineString(((0, 0), (1, 2))),
+        geometry.Polygon(((0, 0), (1, 0), (1, 1), (0, 0))),
+    ],
+)
+def test_pickle_nested_geometries(protocol: int, shape: geometry._Geometry) -> None:
+    restored = _pickled(shape, protocol)
+
+    assert isinstance(restored, type(shape))
+    assert restored == shape
+
+
+@copies
+def test_copy_respects_mixin_state(
+    copied: Callable[[LockedPoint], LockedPoint],
+) -> None:
+    point = LockedPoint(1, 2, "home")
+    object.__setattr__(point, "lock", threading.Lock())
+
+    restored = copied(point)
+
+    assert restored.coords == point.coords
+    assert restored.label == point.label
+    assert "lock" not in restored.__dict__
+
+
 @copies
 @given(point=points(has_z=False), label=st.text())
 def test_copy_subclass(
@@ -219,6 +285,7 @@ def test_copy_subclass_with_dict_state(
     label: str,
 ) -> None:
     assert copied(Placeholder(label)).label == label
+    assert copied(TupleStatePlaceholder(label)).label == label
 
 
 @copies

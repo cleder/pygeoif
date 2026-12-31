@@ -102,16 +102,21 @@ class _Geometry:
             msg,
         )
 
+    @override
+    def __getstate__(self) -> object:
+        """Explicitly opt in to pickling slots with protocols 0 and 1."""
+        return super().__getstate__()
+
     def __setstate__(
         self,
-        state: dict[str, Any] | tuple[dict[str, Any] | None, dict[str, Any]],
+        state: dict[str, Any] | tuple[dict[str, Any] | None, dict[str, Any] | None],
     ) -> None:
         """Restore a copied or unpickled geometry without using __setattr__."""
         # the state is a plain dict if no slot is set or a subclass returns one
         attributes, slots = state if isinstance(state, tuple) else (state, {})
         if attributes:
             self.__dict__.update(attributes)
-        for name, value in slots.items():
+        for name, value in (slots or {}).items():
             object.__setattr__(self, name, value)
 
     def __str__(self) -> str:
