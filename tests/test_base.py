@@ -27,13 +27,16 @@ class LabelledPoint(geometry.Point):
 
 
 class Placeholder(geometry._Geometry):
-    """A subclass which leaves the slot of the base class empty."""
-
-    label: str
+    """A subclass with a read-only label and the slot of the base class empty."""
 
     def __init__(self, label: str) -> None:
         """Set only the label."""
-        object.__setattr__(self, "label", label)
+        self.__dict__["label"] = label
+
+    @property
+    def label(self) -> str:
+        """Return the label."""
+        return self.__dict__["label"]
 
 
 def _pickled(obj: object) -> object:

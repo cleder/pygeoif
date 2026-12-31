@@ -108,7 +108,9 @@ class _Geometry:
         """Restore a copied or unpickled geometry without using __setattr__."""
         # the state is a plain dict if no slot is set or a subclass returns one
         attributes, slots = state if isinstance(state, tuple) else (state, {})
-        for name, value in {**(attributes or {}), **slots}.items():
+        if attributes:
+            self.__dict__.update(attributes)
+        for name, value in slots.items():
             object.__setattr__(self, name, value)
 
     def __str__(self) -> str:
