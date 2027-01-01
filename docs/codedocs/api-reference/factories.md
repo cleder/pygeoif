@@ -17,13 +17,15 @@ Import paths:
 ### `orient`
 
 ```python
-orient(polygon: Polygon, sign: float = 1.0, *, ccw: bool | None = None) -> Polygon
+orient(polygon: Polygon, sign: float | None = 1.0, *, ccw: bool | None = None) -> Polygon
 ```
 
 Returns a new polygon whose exterior and interior rings are oriented consistently.
 For numeric signs, the exterior is clockwise if `sign < 0.0` and counterclockwise otherwise.
 Boolean values `True` and `False` request a counterclockwise and clockwise exterior, respectively.
 Use `ccw=True` or `ccw=False` to override `sign`.
+With `ccw=None`, the direction comes from `sign`, which defaults to `1.0` for a counterclockwise exterior.
+Passing `None` for both `sign` and `ccw` raises `TypeError`.
 Holes wind in the opposite direction.
 Rings with zero area keep their point order.
 
@@ -70,6 +72,7 @@ force_2d(geometry: Union[GeoType, GeoCollectionType]) -> Union[Geometry, Geometr
 
 Drops Z values recursively by rebuilding the geometry from its protocol mapping, keeping only x and y of every point.
 Empty geometries stay empty.
+The `context=` keyword still works in 1.x and emits a `DeprecationWarning`.
 
 ### `force_3d`
 
@@ -83,13 +86,14 @@ force_3d(
 Adds Z values recursively.
 Existing Z values are preserved; only coordinates without one get `z`, and any dimension beyond the third is dropped.
 Empty geometries stay empty.
+The `context=` keyword still works in 1.x and emits a `DeprecationWarning`.
 
 ## Parameters
 
 | Function | Parameter | Type | Default | Description |
 |---|---|---|---|---|
 | `orient` | `polygon` | `Polygon` | — | Polygon to reorient. |
-| `orient` | `sign` | `float` | `1.0` | Numeric sign for exterior winding. |
+| `orient` | `sign` | `float \| None` | `1.0` | Numeric sign for exterior winding. Not used when `ccw` is set. |
 | `orient` | `ccw` | `bool \| None` | `None` | Keyword override for exterior winding. |
 | `box` | `minx`, `miny`, `maxx`, `maxy` | `float` | — | Bounding box limits. |
 | `box` | `ccw` | `bool` | `True` | Output ring winding direction. |

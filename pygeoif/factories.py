@@ -18,9 +18,14 @@
 
 import math
 import re
+import warnings
+from collections.abc import Callable
 from functools import partial
+from functools import wraps
 from re import Pattern
+from typing import ParamSpec
 from typing import TypeAlias
+from typing import TypeVar
 from typing import cast
 
 from pygeoif.coordinates import num
@@ -67,7 +72,7 @@ def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
 
 def orient(
     polygon: Polygon,
-    sign: float = 1.0,
+    sign: float | None = 1.0,
     *,
     ccw: bool | None = None,
 ) -> Polygon:
@@ -77,12 +82,15 @@ def orient(
     For numeric signs, the exterior is clockwise if sign < 0.0 and
     counterclockwise otherwise. True and False request counterclockwise
     and clockwise exteriors, respectively. The ccw keyword overrides sign
-    when it is set to True or False.
+    when it is set to True or False. The sign and ccw cannot both be None.
 
     Holes wind in the opposite direction. Rings with zero area keep their
     point order.
     """
     if ccw is None:
+        if sign is None:
+            msg = "sign and ccw cannot both be None"
+            raise TypeError(msg)
         ccw = sign if isinstance(sign, bool) else not (sign < 0.0)
     shell = get_oriented_ring(polygon.exterior.coords, ccw)
     ccw = not ccw  # flip orientation for holes
@@ -296,6 +304,33 @@ def _add_z(point: PointType, z: float) -> PointType:
     return (x, y, rest[0] if rest else z)
 
 
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _accept_context(func: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Accept the old context keyword for a factory's geometry argument."""
+
+    @wraps(func)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        if "context" in kwargs:
+            if args or "geometry" in kwargs:
+                name = wrapper.__name__
+                msg = f"{name}() got multiple values for argument 'geometry'"
+                raise TypeError(msg)
+            keywords = cast("dict[str, object]", kwargs)
+            keywords["geometry"] = keywords.pop("context")
+            warnings.warn(
+                "The 'context' keyword is deprecated. Use 'geometry' instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+@_accept_context
 def force_2d(
     geometry: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
@@ -314,6 +349,7 @@ def force_2d(
     return shape(map_geo_interface(mapping(geometry), _drop_z))
 
 
+@_accept_context
 def force_3d(
     geometry: GeoType | GeoCollectionType,
     z: float = 0,

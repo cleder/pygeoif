@@ -2,6 +2,8 @@
 
 import subprocess
 import sys
+from inspect import Parameter
+from inspect import signature
 
 import pytest
 
@@ -15,6 +17,46 @@ def test_force_3d_point_with_given_z() -> None:
     p3d = factories.force_3d(geometry=geometry.Point(1, 2), z=5)
 
     assert p3d == geometry.Point(1, 2, 5)
+
+
+@pytest.mark.parametrize(
+    ("force", "point", "expected"),
+    [
+        (factories.force_2d, geometry.Point(1, 2, 5), geometry.Point(1, 2)),
+        (factories.force_3d, geometry.Point(1, 2), geometry.Point(1, 2, 0)),
+    ],
+)
+def test_force_context_warns_at_call_site(force, point, expected) -> None:
+    with pytest.warns(DeprecationWarning, match="context.*geometry") as caught:
+        result = force(context=point)
+
+    assert result == expected
+    assert len(caught) == 1
+    assert caught[0].filename == __file__
+
+
+@pytest.mark.parametrize("force", [factories.force_2d, factories.force_3d])
+def test_force_requires_one_geometry(force) -> None:
+    point = geometry.Point(1, 2)
+
+    with pytest.raises(TypeError, match=r"multiple values.*'geometry'"):
+        force(geometry=point, context=point)
+    with pytest.raises(TypeError, match=r"multiple values.*'geometry'"):
+        force(point, context=point)
+    with pytest.raises(TypeError, match=r"missing.*'geometry'"):
+        force()
+
+
+@pytest.mark.parametrize("force", [factories.force_2d, factories.force_3d])
+def test_force_geometry_argument_does_not_warn(force, recwarn) -> None:
+    point = geometry.Point(1, 2)
+
+    assert force(geometry=point) == force(point)
+    assert not recwarn
+
+    first = next(iter(signature(force).parameters.values()))
+    assert first.name == "geometry"
+    assert first.default is Parameter.empty
 
 
 def test_polygon_orient_is_available_after_plain_import() -> None:
@@ -52,7 +94,7 @@ def test_orient_sign_and_ccw(sign, ccw, expected) -> None:
 def test_orient_rejects_none_as_sign() -> None:
     polygon = geometry.Polygon([(0, 0), (4, 0), (0, 4)])
 
-    with pytest.raises(TypeError, match="not supported"):
+    with pytest.raises(TypeError, match="sign and ccw cannot both be None"):
         orient(polygon, None)
 
 
@@ -74,6 +116,14 @@ def test_orient_default_is_counter_clockwise() -> None:
 
     assert list(oriented.exterior.coords) == ext[::-1]
     assert list(next(iter(oriented.interiors)).coords) == int_1[::-1]
+
+
+def test_orient_ccw_none_uses_default_sign() -> None:
+    polygon = geometry.Polygon([(0, 0), (0, 4), (4, 0)])
+
+    oriented = orient(polygon, ccw=None)
+
+    assert oriented.exterior.is_ccw is True
 
 
 def test_orient_reverses_ring_with_smallest_representable_area() -> None:

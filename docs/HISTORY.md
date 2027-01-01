@@ -17,9 +17,10 @@
   The built-in `True` and `False` keep their meaning, and `ccw=` takes precedence when set to `True` or `False`.
   Positional numbers are now read as a sign.
   This reverses the winding for `0` (now counterclockwise) and `-1` (now clockwise).
-  Passing `None` as the sign raises `TypeError` unless `ccw=` sets the direction.
-- breaking: rename the first parameter of `force_2d` and `force_3d` from `context` to `geometry`, as in Shapely (#427).
-  Calls which pass it as `context=` raise `TypeError`.
+  `orient(polygon, ccw=None)` previously gave a clockwise exterior and now gives a counterclockwise exterior, because `ccw=None` uses `sign`, which defaults to `1.0`.
+  Passing `None` for both the sign and `ccw` raises `TypeError`.
+- rename the first parameter of `force_2d` and `force_3d` from `context` to `geometry`, as in Shapely (#427).
+  The `context=` keyword still works in 1.x and emits a `DeprecationWarning`.
 
 ## 1.7.0 (2026/12/28)
 
