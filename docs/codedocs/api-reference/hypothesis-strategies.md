@@ -34,7 +34,7 @@ The first bounds in `min_xyz` and `max_xyz` apply to longitude (x), the second t
 ### Composite Strategies
 
 ```python
-point_coords(draw: st.DrawFn, *, srs: Optional[Srs] = None, has_z: Optional[bool] = None) -> PointType
+point_coords(*, srs: Optional[Srs] = None, has_z: Optional[bool] = None) -> st.SearchStrategy[PointType]
 points(draw: st.DrawFn, *, srs: Optional[Srs] = None, has_z: Optional[bool] = None) -> Point
 line_coords(
     draw: st.DrawFn,

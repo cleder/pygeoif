@@ -18,10 +18,14 @@
 
 import math
 import re
+import warnings
+from collections.abc import Callable
 from functools import partial
+from functools import wraps
 from re import Pattern
-from typing import Any
+from typing import ParamSpec
 from typing import TypeAlias
+from typing import TypeVar
 from typing import cast
 
 from pygeoif.coordinates import num
@@ -37,10 +41,11 @@ from pygeoif.geometry import MultiPoint
 from pygeoif.geometry import MultiPolygon
 from pygeoif.geometry import Point
 from pygeoif.geometry import Polygon
+from pygeoif.geometry import box
+from pygeoif.geometry import mapping
+from pygeoif.geometry import shape
 from pygeoif.traversal import map_geo_interface
-from pygeoif.types import GeoCollectionInterface
 from pygeoif.types import GeoCollectionType
-from pygeoif.types import GeoInterface
 from pygeoif.types import GeoType
 from pygeoif.types import LineType
 from pygeoif.types import PointType
@@ -65,97 +70,32 @@ def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
     return ring if ring_direction(ring) / s >= 0 else ring[::-1]
 
 
-def orient(polygon: Polygon, ccw: bool = True) -> Polygon:  # noqa: FBT001, FBT002
+def orient(
+    polygon: Polygon,
+    sign: float | None = 1.0,
+    *,
+    ccw: bool | None = None,
+) -> Polygon:
     """
-    Return a polygon with exteriors and interiors in the right orientation.
+    Return a polygon with the requested ring orientation.
 
-    if ccw is True than the exterior will be in counterclockwise orientation
-    and the interiors will be in clockwise orientation, or
-    the other way round when ccw is False.
+    For numeric signs, the exterior is clockwise if sign < 0.0 and
+    counterclockwise otherwise. True and False request counterclockwise
+    and clockwise exteriors, respectively. The ccw keyword overrides sign
+    when it is set to True or False. The sign and ccw cannot both be None.
+
+    Holes wind in the opposite direction. Rings with zero area keep their
+    point order.
     """
+    if ccw is None:
+        if sign is None:
+            msg = "sign and ccw cannot both be None"
+            raise TypeError(msg)
+        ccw = sign if isinstance(sign, bool) else not (sign < 0.0)
     shell = get_oriented_ring(polygon.exterior.coords, ccw)
     ccw = not ccw  # flip orientation for holes
     holes = [get_oriented_ring(ring.coords, ccw) for ring in polygon.interiors]
     return Polygon(shell=shell, holes=holes)
-
-
-def box(
-    minx: float,
-    miny: float,
-    maxx: float,
-    maxy: float,
-    ccw: bool = True,  # noqa: FBT001, FBT002
-) -> Polygon:
-    """Return a rectangular polygon with configurable normal vector."""
-    coords = [(maxx, miny), (maxx, maxy), (minx, maxy), (minx, miny)]
-    if not ccw:
-        coords.reverse()
-    return Polygon(coords)
-
-
-def shape(
-    context: GeoType | GeoCollectionType | GeoInterface | GeoCollectionInterface,
-) -> Geometry | GeometryCollection:
-    """
-    Return a new geometry with coordinates *copied* from the context.
-
-    Changes to the original context will not be reflected in the
-    geometry object.
-
-    Parameters
-    ----------
-    context :
-        a GeoJSON-like dict, which provides a "type" member describing the type
-        of the geometry and "coordinates" member providing a list of coordinates,
-        or an object which implements __geo_interface__.
-
-    Returns
-    -------
-    Geometry object
-    Example
-    -------
-    Create a Point from GeoJSON, and then create a copy using __geo_interface__.
-    >>> context = {'type': 'Point', 'coordinates': [0, 1]}
-    >>> geom = shape(context)
-    >>> geom.geom_type == 'Point'
-    True
-    >>> geom.wkt
-    'POINT (0 1)'
-    >>> geom2 = shape(geom)
-    >>> geom == geom2
-    True
-
-    """
-    type_map = {
-        "Point": Point,
-        "LineString": LineString,
-        "LinearRing": LinearRing,
-        "Polygon": Polygon,
-        "MultiPoint": MultiPoint,
-        "MultiLineString": MultiLineString,
-        "MultiPolygon": MultiPolygon,
-    }
-    geometry = (
-        cast("GeoInterface | GeoCollectionInterface", context)
-        if isinstance(context, dict)
-        else mapping(cast("GeoType | GeoCollectionType", context))
-    )
-    if not geometry:  # ty: ignore[redundant-condition]
-        msg = (  # zuban: ignore
-            "Object does not implement __geo_interface__"
-        )
-        raise TypeError(msg)
-
-    if constructor := type_map.get(geometry["type"]):
-        return constructor._from_dict(  # zuban: ignore
-            cast("GeoInterface", geometry),
-        )
-    if geometry["type"] == "GeometryCollection":
-        members = cast("dict[str, Any]", geometry)
-        geometries = [shape(fi) for fi in members["geometries"]]
-        return GeometryCollection(geometries)
-    msg = f"[{geometry['type']} is not implemented"
-    raise NotImplementedError(msg)
 
 
 def _parse_groups(text: str) -> _Group:
@@ -329,30 +269,6 @@ def from_wkt(geo_str: str) -> Geometry | GeometryCollection | None:
         raise WKTParserError(msg) from exc
 
 
-def mapping(
-    ob: GeoType | GeoCollectionType,
-) -> GeoCollectionInterface | GeoInterface:
-    """
-    Return a GeoJSON-like mapping.
-
-    Parameters
-    ----------
-    ob :
-        An object which implements __geo_interface__.
-
-    Returns
-    -------
-    dict
-    Example
-    -------
-    >>> pt = Point(0, 0)
-    >>> mapping(pt)
-    {'type': 'Point', 'bbox': (0, 0, 0, 0), 'coordinates': (0, 0)}
-
-    """
-    return ob.__geo_interface__
-
-
 def _empty_geometry(
     context: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection | None:
@@ -388,8 +304,35 @@ def _add_z(point: PointType, z: float) -> PointType:
     return (x, y, rest[0] if rest else z)
 
 
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _accept_context(func: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Accept the old context keyword for a factory's geometry argument."""
+
+    @wraps(func)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        if "context" in kwargs:
+            if args or "geometry" in kwargs:
+                name = wrapper.__name__
+                msg = f"{name}() got multiple values for argument 'geometry'"
+                raise TypeError(msg)
+            keywords = cast("dict[str, object]", kwargs)
+            keywords["geometry"] = keywords.pop("context")
+            warnings.warn(
+                "The 'context' keyword is deprecated. Use 'geometry' instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+@_accept_context
 def force_2d(
-    context: GeoType | GeoCollectionType,
+    geometry: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
     """
     Force the dimensionality of a geometry to 2D.
@@ -401,14 +344,14 @@ def force_2d(
     >>> force_2d(LineString([(0, 0, 0), (0, 1, 1), (1, 1, 2)]))
     LineString(((0, 0), (0, 1), (1, 1)))
     """
-    if (empty := _empty_geometry(context)) is not None:
+    if (empty := _empty_geometry(geometry)) is not None:
         return empty
-    geometry = mapping(context)
-    return shape(map_geo_interface(geometry, _drop_z))
+    return shape(map_geo_interface(mapping(geometry), _drop_z))
 
 
+@_accept_context
 def force_3d(
-    context: GeoType | GeoCollectionType,
+    geometry: GeoType | GeoCollectionType,
     z: float = 0,
 ) -> Geometry | GeometryCollection:
     """
@@ -427,10 +370,9 @@ def force_3d(
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
-    if (empty := _empty_geometry(context)) is not None:
+    if (empty := _empty_geometry(geometry)) is not None:
         return empty
-    geometry = mapping(context)
-    return shape(map_geo_interface(geometry, partial(_add_z, z=z)))
+    return shape(map_geo_interface(mapping(geometry), partial(_add_z, z=z)))
 
 
 __all__ = [

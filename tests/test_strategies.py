@@ -1,5 +1,7 @@
 """Test the coordinates and the spatial reference systems of the strategies."""
 
+from unittest.mock import Mock
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -51,3 +53,23 @@ def test_coordinates_without_a_bound_are_not_rejected(minimum, maximum) -> None:
     draw_coordinate()
 
     assert len(drawn) == len(started)
+
+
+@pytest.mark.parametrize("has_z", [False, True])
+@given(data=st.data())
+def test_line_reuses_axis_strategies(has_z: bool, data: st.DataObject) -> None:
+    """Build each requested axis once for all vertices in the line."""
+    srs = Mock(spec=strategies.Srs, wraps=SRS)
+    line = data.draw(
+        strategies.line_coords(min_points=4, max_points=4, has_z=has_z, srs=srs),
+    )
+
+    srs.longitudes.assert_called_once_with()
+    srs.latitudes.assert_called_once_with()
+    assert srs.elevations.call_count == int(has_z)
+    assert len(line) == 4
+    bounds = ((-30.0, 40.0), (10.0, 20.0), (-50.0, 60.0))
+    for vertex in line:
+        assert len(vertex) == (3 if has_z else 2)
+        for value, (minimum, maximum) in zip(vertex, bounds, strict=False):
+            assert minimum <= value <= maximum

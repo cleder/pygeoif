@@ -49,6 +49,7 @@ from pygeoif.functions import ring_direction
 from pygeoif.functions import signed_area
 from pygeoif.types import Bounds
 from pygeoif.types import GeoCollectionInterface
+from pygeoif.types import GeoCollectionType
 from pygeoif.types import GeoInterface
 from pygeoif.types import GeomType
 from pygeoif.types import GeoType
@@ -100,6 +101,23 @@ class _Geometry:
         raise AttributeError(
             msg,
         )
+
+    @override
+    def __getstate__(self) -> object:
+        """Explicitly opt in to pickling slots with protocols 0 and 1."""
+        return super().__getstate__()
+
+    def __setstate__(
+        self,
+        state: dict[str, Any] | tuple[dict[str, Any] | None, dict[str, Any] | None],
+    ) -> None:
+        """Restore a copied or unpickled geometry without using __setattr__."""
+        # the state is a plain dict if no slot is set or a subclass returns one
+        attributes, slots = state if isinstance(state, tuple) else (state, {})
+        if attributes:
+            self.__dict__.update(attributes)
+        for name, value in (slots or {}).items():
+            object.__setattr__(self, name, value)
 
     def __str__(self) -> str:
         return self.wkt
@@ -440,7 +458,7 @@ class LineString(_Geometry):
         """Return the geometry coordinates."""
         coordinates = tuple(
             point.coords[0]  # zuban: ignore
-            for point in self.geoms
+            for point in self._geoms
             if point.coords
         )
         return cast("LineType", coordinates)
@@ -459,12 +477,12 @@ class LineString(_Geometry):
     @override
     def has_z(self) -> bool | None:
         """Return True if the geometry's coordinate sequence(s) have z values."""
-        return self._geoms[0].has_z if self.geoms else None
+        return self._geoms[0].has_z if self._geoms else None
 
     @property
     @override
     def _wkt_coords(self) -> str:
-        return ", ".join(point._wkt_coords for point in self.geoms)  # noqa: SLF001
+        return ", ".join(point._wkt_coords for point in self._geoms)  # noqa: SLF001
 
     @property
     @override
@@ -609,7 +627,7 @@ class Polygon(_Geometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}{self.coords}"
+        return f"{self.geom_type}{self._coords}"
 
     @property
     def exterior(self) -> LinearRing:
@@ -638,6 +656,10 @@ class Polygon(_Geometry):
 
         Note that this is not implemented in Shapely.
         """
+        return self._coords
+
+    @property
+    def _coords(self) -> PolygonType:
         if self._geoms[1]:
             return cast(
                 "PolygonType",
@@ -1020,7 +1042,8 @@ class MultiPolygon(_MultiGeometry):
 
     def __repr__(self) -> str:
         """Return the representation."""
-        return f"{self.geom_type}({tuple(geom.coords for geom in self.geoms)})"
+        coords = tuple(poly._coords for poly in self.geoms)  # noqa: SLF001
+        return f"{self.geom_type}({coords})"
 
     @property
     @override
@@ -1048,7 +1071,7 @@ class MultiPolygon(_MultiGeometry):
     @classmethod
     def from_polygons(cls, *args: Polygon, unique: bool = False) -> "MultiPolygon":
         """Create a MultiPolygon from Polygons."""
-        return cls([poly.coords for poly in args], unique=unique)
+        return cls([poly._coords for poly in args], unique=unique)  # noqa: SLF001
 
     @classmethod
     @override
@@ -1135,7 +1158,7 @@ class GeometryCollection(_MultiGeometry):
                 return False
             if other_geo.get("type") != "GeometryCollection":
                 return False
-            if len(other_geo.get("geometries", [])) != len(self):
+            if len(other_geo.get("geometries", [])) != len(self._geoms):
                 return False
         except (AttributeError, TypeError, KeyError):
             return False
@@ -1179,6 +1202,109 @@ class GeometryCollection(_MultiGeometry):
             yield from geom._prepare_hull()  # noqa: SLF001
 
 
+def box(
+    minx: float,
+    miny: float,
+    maxx: float,
+    maxy: float,
+    ccw: bool = True,
+) -> Polygon:
+    """Return a rectangular polygon with configurable normal vector."""
+    coords = [(maxx, miny), (maxx, maxy), (minx, maxy), (minx, miny)]
+    if not ccw:
+        coords.reverse()
+    return Polygon(coords)
+
+
+def shape(
+    context: GeoType | GeoCollectionType | GeoInterface | GeoCollectionInterface,
+) -> Geometry | GeometryCollection:
+    """
+    Return a new geometry with coordinates *copied* from the context.
+
+    Changes to the original context will not be reflected in the
+    geometry object.
+
+    Parameters
+    ----------
+    context :
+        a GeoJSON-like dict, which provides a "type" member describing the type
+        of the geometry and "coordinates" member providing a list of coordinates,
+        or an object which implements __geo_interface__.
+
+    Returns
+    -------
+    Geometry object
+    Example
+    -------
+    Create a Point from GeoJSON, and then create a copy using __geo_interface__.
+    >>> context = {'type': 'Point', 'coordinates': [0, 1]}
+    >>> geom = shape(context)
+    >>> geom.geom_type == 'Point'
+    True
+    >>> geom.wkt
+    'POINT (0 1)'
+    >>> geom2 = shape(geom)
+    >>> geom == geom2
+    True
+
+    """
+    type_map = {
+        "Point": Point,
+        "LineString": LineString,
+        "LinearRing": LinearRing,
+        "Polygon": Polygon,
+        "MultiPoint": MultiPoint,
+        "MultiLineString": MultiLineString,
+        "MultiPolygon": MultiPolygon,
+    }
+    geometry = (
+        cast("GeoInterface | GeoCollectionInterface", context)
+        if isinstance(context, dict)
+        else mapping(cast("GeoType | GeoCollectionType", context))
+    )
+    if not geometry:  # ty: ignore[redundant-condition]
+        msg = (  # zuban: ignore
+            "Object does not implement __geo_interface__"
+        )
+        raise TypeError(msg)
+
+    if constructor := type_map.get(geometry["type"]):
+        return constructor._from_dict(  # noqa: SLF001  # zuban: ignore
+            cast("GeoInterface", geometry),
+        )
+    if geometry["type"] == "GeometryCollection":
+        members = cast("dict[str, Any]", geometry)
+        geometries = [shape(fi) for fi in members["geometries"]]
+        return GeometryCollection(geometries)
+    msg = f"[{geometry['type']} is not implemented"
+    raise NotImplementedError(msg)
+
+
+def mapping(
+    ob: GeoType | GeoCollectionType,
+) -> GeoCollectionInterface | GeoInterface:
+    """
+    Return a GeoJSON-like mapping.
+
+    Parameters
+    ----------
+    ob :
+        An object which implements __geo_interface__.
+
+    Returns
+    -------
+    dict
+    Example
+    -------
+    >>> pt = Point(0, 0)
+    >>> mapping(pt)
+    {'type': 'Point', 'bbox': (0, 0, 0, 0), 'coordinates': (0, 0)}
+
+    """
+    return ob.__geo_interface__
+
+
 __all__ = [
     "Geometry",
     "GeometryCollection",
@@ -1189,4 +1315,7 @@ __all__ = [
     "MultiPolygon",
     "Point",
     "Polygon",
+    "box",
+    "mapping",
+    "shape",
 ]

@@ -53,9 +53,15 @@ complexity = [
     "lizard",
     "radon",
 ]
+conformance = [
+    "pygeoif[tests]",
+    "pytest>=8.4",
+    "shapely>=2.1",
+]
 dev = [
     "pre-commit",
     "pygeoif[complexity]",
+    "pygeoif[conformance]",
     "pygeoif[linting]",
     "pygeoif[mutation]",
     "pygeoif[tests]",
@@ -79,6 +85,7 @@ tests = [
     "more_itertools",
     "pytest",
     "pytest-cov",
+    "pytest-xdist",
 ]
 typing = [
     "hypothesis",
@@ -106,10 +113,9 @@ source = [
 
 [tool.coverage.run]
 branch = true
-
-[tool.isort]
-force_single_line = true
-line_length = 88
+omit = [
+    "tests/test_shapely_conformance.py",
+]
 
 [tool.mutmut]
 also_copy = [
@@ -210,10 +216,7 @@ builtins-allowed-modules = [
 force-single-line = true
 
 [tool.ruff.lint.per-file-ignores]
-"pygeoif/factories.py" = [
-    "SLF001",
-]
-"pygeoif/geometry.py" = [
+"pygeoif/geometry/__init__.py" = [
     "D417",
     "FBT001",
     "FBT002",

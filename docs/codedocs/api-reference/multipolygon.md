@@ -4,7 +4,7 @@ description: "Reference for pygeoif.MultiPolygon, the immutable collection of po
 ---
 
 `MultiPolygon` represents a homogeneous collection of polygons.
-It is implemented in `pygeoif/geometry.py` and exported as `pygeoif.MultiPolygon`.
+It is implemented in `pygeoif/geometry/__init__.py` and exported as `pygeoif.MultiPolygon`.
 
 ## Signature
 

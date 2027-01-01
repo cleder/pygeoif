@@ -20,4 +20,4 @@ About pygeoif.
 The only purpose of this module is to provide a version number for the package.
 """
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"

@@ -18,6 +18,11 @@ pygeoif.geometry module
    :undoc-members:
    :show-inheritance:
 
+pygeoif.geometry.polygon module
+-------------------------------
+
+.. autofunction:: pygeoif.geometry.polygon.orient
+
 pygeoif.feature module
 ----------------------
 
@@ -48,6 +53,14 @@ pygeoif.traversal module
 .. automodule:: pygeoif.traversal
    :members:
    :undoc-members:
+   :show-inheritance:
+
+pygeoif.errors module
+---------------------
+
+.. automodule:: pygeoif.errors
+   :members:
+   :imported-members:
    :show-inheritance:
 
 pygeoif.exceptions module
