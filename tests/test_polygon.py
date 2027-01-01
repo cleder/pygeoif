@@ -14,6 +14,16 @@ def test_coords() -> None:
     assert not polygon.interiors
 
 
+def test_polygon_coords_raises() -> None:
+    polygon = geometry.Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
+
+    with pytest.raises(
+        NotImplementedError,
+        match=r"^Component rings have coordinate sequences, but the polygon does not$",
+    ):
+        _ = polygon.coords
+
+
 def test_coords_with_holes() -> None:
     e = [(0, 0), (0, 2), (2, 2), (2, 0), (0, 0)]
     i = [(1, 0), (0.5, 0.5), (1, 1), (1.5, 0.5), (1, 0)]
