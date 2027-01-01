@@ -12,7 +12,10 @@ from pygeoif import factories
 from pygeoif import geometry
 from pygeoif.feature import Feature
 from pygeoif.feature import FeatureCollection
+from pygeoif.hypothesis.strategies import geometry_collections
 from pygeoif.hypothesis.strategies import line_strings
+from pygeoif.hypothesis.strategies import multi_line_strings
+from pygeoif.hypothesis.strategies import multi_points
 from pygeoif.hypothesis.strategies import multi_polygons
 from pygeoif.hypothesis.strategies import polygons
 
@@ -29,7 +32,7 @@ MULTI_POINT = geometry.MultiPoint(((1, 2), (2, 3)))
 def _disable_accessors(monkeypatch: pytest.MonkeyPatch) -> None:
     for cls, name in ((geometry.LineString, "geoms"), (geometry.Polygon, "coords")):
         unavailable = PropertyMock(side_effect=AssertionError(f"{cls.__name__}.{name}"))
-        monkeypatch.setattr(cls, name, unavailable)
+        monkeypatch.setattr(cls, name, unavailable, raising=False)
     for cls in (
         geometry.MultiPoint,
         geometry.MultiLineString,
@@ -37,7 +40,7 @@ def _disable_accessors(monkeypatch: pytest.MonkeyPatch) -> None:
         geometry.GeometryCollection,
     ):
         unavailable_len = Mock(side_effect=AssertionError(f"{cls.__name__}.__len__"))
-        monkeypatch.setattr(cls, "__len__", unavailable_len)
+        monkeypatch.setattr(cls, "__len__", unavailable_len, raising=False)
 
 
 def _observe(
@@ -158,7 +161,51 @@ def test_multi_polygons_strategy(data: st.DataObject) -> None:
         assert isinstance(member, geometry.Polygon)
 
 
-def test_public_accessors_are_kept() -> None:
-    assert LINE_Z.geoms == (geometry.Point(0, 0, 1), geometry.Point(1, 2, 3))
-    assert POLYGON.coords == (POLYGON.exterior.coords, ((*HOLE, HOLE[0]),))
-    assert len(MULTI_POINT) == 2
+@pytest.mark.parametrize(
+    "strategy",
+    [
+        multi_points(),
+        multi_line_strings(),
+        multi_polygons(),
+        geometry_collections(),
+    ],
+    ids=["multipoint", "multiline", "multipolygon", "collection"],
+)
+@given(data=st.data())
+def test_geoms_sequence(strategy, data: st.DataObject) -> None:
+    collection = data.draw(strategy)
+    members = collection.geoms
+    iterated = tuple(member for member in members)
+
+    assert len(members) == len(iterated)
+    assert isinstance(members, tuple)
+    interface = collection.__geo_interface__ if collection else {"coordinates": ()}
+    assert len(members) == len(
+        interface.get("geometries", interface.get("coordinates")),
+    )
+    assert members[::-1] == iterated[::-1]
+    for index, member in enumerate(iterated):
+        assert members[index] is member
+        assert members[index - len(iterated)] is member
+
+
+@given(polygons())
+def test_interiors_sequence(polygon: geometry.Polygon) -> None:
+    rings = polygon.interiors
+    iterated = tuple(ring for ring in rings)
+
+    assert len(rings) == len(iterated)
+    assert isinstance(rings, tuple)
+    coordinates = tuple(ring.coords for ring in rings)
+    assert coordinates == polygon.__geo_interface__["coordinates"][1:]
+    assert rings[::-1] == iterated[::-1]
+    for index, ring in enumerate(iterated):
+        assert rings[index] is ring
+        assert rings[index - len(iterated)] is ring
+
+
+def test_replacement_accessors() -> None:
+    assert LINE_Z.coords == ((0, 0, 1), (1, 2, 3))
+    assert POLYGON.exterior.coords == (*SHELL, SHELL[0])
+    assert tuple(ring.coords for ring in POLYGON.interiors) == ((*HOLE, HOLE[0]),)
+    assert len(MULTI_POINT.geoms) == 2

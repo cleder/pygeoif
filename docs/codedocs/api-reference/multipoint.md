@@ -24,13 +24,12 @@ MultiPoint(points: Sequence[PointType], unique: bool = False) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[Point]` | Yields the points in the collection. |
+| `geoms` | `tuple[Point, ...]` | Tuple of the points in the collection. |
 | `has_z` | `Optional[bool]` | True if any stored point has Z values. |
 | `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation such as `MULTIPOINT ((0 0), (1 1))`. |
 | `__geo_interface__` | `GeoInterface` | GeoJSON-like mapping for the collection. |
-| `__len__()` | `int` | Number of stored point objects. |
 
 ### Class Methods
 
@@ -46,7 +45,7 @@ Basic usage:
 from pygeoif import MultiPoint
 
 points = MultiPoint([(0, 0), (1, 1), (2, 2)])
-print(len(points))
+print(len(points.geoms))
 print([p.coords for p in points.geoms])
 ```
 
@@ -56,7 +55,7 @@ Deduplicated creation:
 from pygeoif import MultiPoint, Point
 
 points = MultiPoint.from_points(Point(0, 0), Point(0, 0), Point(1, 1), unique=True)
-print(len(points))
+print(len(points.geoms))
 print(points.__geo_interface__)
 ```
 

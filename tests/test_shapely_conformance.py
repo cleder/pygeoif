@@ -69,10 +69,6 @@ RING_SPACING_MESSAGE = "Missing space between polygon rings"
 KNOWN_RESULT_MESSAGE = "Got the known pygeoif result"
 NEAR_OFFSET = 1e-10
 NO_EXCEPTION_RAISED = pytest.RaisesExc(pytest.fail.Exception, match="^DID NOT RAISE ")
-GENERATOR_HAS_NO_LEN = pytest.RaisesExc(
-    TypeError,
-    match=r"^object of type 'generator' has no len\(\)$",
-)
 
 
 def resolve(package, path):
@@ -302,7 +298,10 @@ def no_multipart_len(package, geometry_type):
 
 def polygon_coords_raise(package):
     polygon = package.Polygon(SHELL)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(
+        NotImplementedError,
+        match=r"^Component rings have coordinate sequences, but the polygon does not$",
+    ):
         _ = polygon.coords
 
 
@@ -540,26 +539,13 @@ CASES = [
         )
     ),
     *(
-        case(
-            geoms_sequence,
-            kind,
-            name=f"geoms_sequence_{kind}",
-            marks=gap("#430", GENERATOR_HAS_NO_LEN),
-        )
+        case(geoms_sequence, kind, name=f"geoms_sequence_{kind}")
         for kind in MULTIPART_TYPES
     ),
-    case(interiors_sequence, marks=gap("#430", GENERATOR_HAS_NO_LEN)),
-    case(line_has_geoms, marks=gap("#430", AssertionError)),
-    *(
-        case(
-            no_multipart_len,
-            kind,
-            name=f"no_len_{kind}",
-            marks=gap("#430", NO_EXCEPTION_RAISED),
-        )
-        for kind in MULTIPART_TYPES
-    ),
-    case(polygon_coords_raise, marks=gap("#430", NO_EXCEPTION_RAISED)),
+    case(interiors_sequence),
+    case(line_has_geoms),
+    *(case(no_multipart_len, kind, name=f"no_len_{kind}") for kind in MULTIPART_TYPES),
+    case(polygon_coords_raise),
     *(
         case(
             consecutive_duplicates,

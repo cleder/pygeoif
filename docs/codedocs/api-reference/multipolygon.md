@@ -23,13 +23,12 @@ MultiPolygon(polygons: Sequence[PolygonType], unique: bool = False) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[Polygon]` | Yields the member polygons. |
+| `geoms` | `tuple[Polygon, ...]` | Tuple of the member polygons. |
 | `has_z` | `Optional[bool]` | True if any member polygon has Z values. |
 | `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation such as `MULTIPOLYGON (((...)), ((...)))`. |
 | `__geo_interface__` | `GeoInterface` | GeoJSON-like mapping with one polygon coordinate sequence per member. |
-| `__len__()` | `int` | Number of stored polygons. |
 
 ### Class Methods
 
@@ -51,7 +50,7 @@ multi = MultiPolygon(
     ]
 )
 
-print(len(multi))
+print(len(multi.geoms))
 print(multi.bounds)
 ```
 

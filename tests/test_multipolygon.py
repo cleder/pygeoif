@@ -28,7 +28,7 @@ def test_len() -> None:
         ],
     )
 
-    assert len(polys) == 2
+    assert len(polys.geoms) == 2
 
 
 def test_geo_interface() -> None:
@@ -201,7 +201,7 @@ def test_unique() -> None:
         unique=True,
     )
 
-    assert len(polys) == 2
+    assert len(polys.geoms) == 2
 
 
 def test_from_polygons() -> None:
@@ -274,7 +274,7 @@ def test_from_polygons_keeps_duplicates_by_default() -> None:
 
     polys = geometry.MultiPolygon.from_polygons(polygon, polygon)
 
-    assert len(polys) == 2
+    assert len(polys.geoms) == 2
 
 
 def test_is_empty() -> None:
@@ -311,8 +311,8 @@ def test_unique_keeps_first_occurrence_order_with_holes_and_lists() -> None:
         unique=True,
     )
 
-    assert [polygon.coords for polygon in polygons.geoms] == [
-        (tuple(shell), (tuple(hole),)),
+    assert [polygon.__geo_interface__["coordinates"] for polygon in polygons.geoms] == [
+        (tuple(shell), tuple(hole)),
         (tuple(other),),
         (tuple(shell),),
     ]

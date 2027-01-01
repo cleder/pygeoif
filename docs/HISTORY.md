@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0 (unreleased)
+
+- `geoms` of multi-part geometries and collections and `Polygon.interiors` are tuples instead of generators, so they support `len()` and indexing, as in Shapely (#430).
+  The members, their order and the skipping of empty ones stay the same.
+  Unlike the generators, a tuple is false when it is empty, and iterating over it again starts from the first item.
+  `next()` of it raises `TypeError`; use `x.geoms[0]` or `next(iter(x.geoms))`, and likewise for `interiors`.
+- remove `geoms` of `LineString` and `LinearRing`, which Shapely does not have (#430).
+  Use `coords`.
+- remove `len()` of multi-part geometries and collections, as in Shapely (#430).
+  It raises `TypeError`; use `len(x.geoms)`.
+- `Polygon.coords` raises `NotImplementedError`, as in Shapely (#430).
+  Use `polygon.exterior.coords` and the `coords` of the rings in `polygon.interiors`.
+
 ## 1.8.0 (2027/01/01)
 
 - add `ShapelyError`, `GEOSException` and `DimensionError` to `pygeoif.errors` (#428).

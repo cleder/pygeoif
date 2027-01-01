@@ -573,7 +573,7 @@ def test_unique_compares_lines_as_they_are_built(lines) -> None:
 def test_unique_ignores_empty_holes() -> None:
     unique = geometry.MultiPolygon([(RING,), (RING, [[]])], unique=True)
 
-    assert len(unique) == 1
+    assert len(unique.geoms) == 1
 
 
 @pytest.mark.parametrize("unique", [False, True])
@@ -588,7 +588,7 @@ def test_unique_ignores_empty_holes() -> None:
 def test_only_empty_members_make_an_empty_collection(build, unique) -> None:
     multi = build(unique=unique)
 
-    assert len(multi) == 0
+    assert len(multi.geoms) == 0
     assert multi.is_empty
     assert multi.has_z is None
     assert repr(multi) == f"{multi.geom_type}(())"

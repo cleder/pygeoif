@@ -35,13 +35,12 @@ GeometryCollection(
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[Geometry \| GeometryCollection]` | Yields non-empty member geometries. |
+| `geoms` | `tuple[Geometry \| GeometryCollection, ...]` | Tuple of non-empty member geometries. |
 | `has_z` | `Optional[bool]` | True if any member geometry has Z values. |
 | `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation using `GEOMETRYCOLLECTION`. |
 | `__geo_interface__` | `GeoCollectionInterface` | GeoJSON-like mapping with a `geometries` array. |
-| `__len__()` | `int` | Number of stored members. |
 
 ## Equality
 
@@ -56,7 +55,7 @@ Basic usage:
 from pygeoif import GeometryCollection, LineString, Point
 
 collection = GeometryCollection([Point(0, 0), LineString([(0, 0), (1, 1)])])
-print(len(collection))
+print(len(collection.geoms))
 print(collection.__geo_interface__)
 ```
 

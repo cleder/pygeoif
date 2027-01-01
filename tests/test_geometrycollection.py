@@ -93,7 +93,7 @@ def test_len() -> None:
     line = geometry.LineString([(0, 0), (1, 1)])
     gc = geometry.GeometryCollection([poly1, poly2, p0, p1, ring, line])
 
-    assert len(gc) == 6
+    assert len(gc.geoms) == 6
 
 
 def test_geoms() -> None:

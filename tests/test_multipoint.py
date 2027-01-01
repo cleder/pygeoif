@@ -19,7 +19,7 @@ def test_len() -> None:
         [(0, 0), (1, 1), (1, 2), (2, 2), (0, 0), (1, 1), (1, 2), (2, 2)],
     )
 
-    assert len(multipoint) == 8
+    assert len(multipoint.geoms) == 8
 
 
 def test_bounds() -> None:
@@ -78,7 +78,7 @@ def test_unique() -> None:
         unique=True,
     )
 
-    assert len(multipoint) == 4
+    assert len(multipoint.geoms) == 4
 
 
 def test_wkt() -> None:
@@ -190,4 +190,4 @@ def test_from_points_keeps_duplicates_by_default() -> None:
     """
     point = geometry.Point(0, 0)
 
-    assert len(geometry.MultiPoint.from_points(point, point)) == 2
+    assert len(geometry.MultiPoint.from_points(point, point).geoms) == 2
