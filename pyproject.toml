@@ -117,10 +117,6 @@ omit = [
     "tests/test_shapely_conformance.py",
 ]
 
-[tool.isort]
-force_single_line = true
-line_length = 88
-
 [tool.mutmut]
 also_copy = [
     "scripts",
