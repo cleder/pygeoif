@@ -67,7 +67,9 @@ def test_line_reuses_axis_strategies(has_z: bool, data: st.DataObject) -> None:
     srs.longitudes.assert_called_once_with()
     srs.latitudes.assert_called_once_with()
     assert srs.elevations.call_count == int(has_z)
+    assert len(line) == 4
+    bounds = ((-30.0, 40.0), (10.0, 20.0), (-50.0, 60.0))
     for vertex in line:
         assert len(vertex) == (3 if has_z else 2)
-        for axis, value in enumerate(vertex):
-            assert SRS.min_xyz[axis] <= value <= SRS.max_xyz[axis]
+        for value, (minimum, maximum) in zip(vertex, bounds, strict=False):
+            assert minimum <= value <= maximum
