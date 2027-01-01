@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.1 (unreleased)
+## 1.8.0 (2027/01/01)
 
 - add `ShapelyError`, `GEOSException` and `DimensionError` to `pygeoif.errors` (#428).
   `except GEOSException` now catches `WKTParserError` from `from_wkt`.
