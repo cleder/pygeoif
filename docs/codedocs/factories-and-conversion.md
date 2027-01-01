@@ -3,7 +3,7 @@ title: "Factories And Conversion"
 description: "See how pygeoif turns mappings and WKT into geometry objects, normalizes dimensionality, and fixes polygon orientation."
 ---
 
-Conversion helpers in `pygeoif/geometry.py` and `pygeoif/factories.py` turn external representations into immutable geometry instances.
+Conversion helpers in `pygeoif/geometry/__init__.py` and `pygeoif/factories.py` turn external representations into immutable geometry instances.
 This concept matters because most real applications do not start with `Point(...)` or `Polygon(...)` literals.
 They start with GeoJSON-like dictionaries from APIs, WKT from databases, or geometry objects from another library.
 `pygeoif` keeps that boundary explicit through a handful of focused helper functions rather than through hidden magic in every class.
@@ -29,7 +29,7 @@ flowchart TD
 `shape()` first normalizes the input into a mapping.
 If the input is already a `dict`, it uses it directly; otherwise it calls `mapping()` to read `.__geo_interface__`.
 It then dispatches by `type` using a small `type_map` of geometry classes.
-For non-collection types it calls the class-level `_from_dict()` method implemented in `pygeoif/geometry.py`.
+For non-collection types it calls the class-level `_from_dict()` method implemented in `pygeoif/geometry/__init__.py`.
 For geometry collections it recursively calls `shape()` on each member and then constructs a new `GeometryCollection`.
 
 `from_wkt()` is deliberately compact.

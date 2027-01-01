@@ -3,7 +3,7 @@ title: "MultiPoint"
 description: "Reference for pygeoif.MultiPoint, the immutable collection of point geometries."
 ---
 
-`MultiPoint` is a homogeneous collection of `Point` objects defined in `pygeoif/geometry.py` and exported at the package root as `pygeoif.MultiPoint`.
+`MultiPoint` is a homogeneous collection of `Point` objects defined in `pygeoif/geometry/__init__.py` and exported at the package root as `pygeoif.MultiPoint`.
 
 ## Signature
 

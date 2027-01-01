@@ -41,7 +41,7 @@ def test_force_2d_point() -> None:
 
     # 3d point to 2d point
     p = geometry.Point(-1, 1, 2)
-    p2d = factories.force_2d(p)
+    p2d = factories.force_2d(geometry=p)
     assert p2d.x == -1
     assert p2d.y == 1
     assert not p2d.has_z

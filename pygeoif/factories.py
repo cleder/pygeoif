@@ -18,9 +18,14 @@
 
 import math
 import re
+import warnings
+from collections.abc import Callable
 from functools import partial
+from functools import wraps
 from re import Pattern
+from typing import ParamSpec
 from typing import TypeAlias
+from typing import TypeVar
 from typing import cast
 
 from pygeoif.coordinates import num
@@ -65,14 +70,28 @@ def get_oriented_ring(ring: LineType, ccw: bool) -> LineType:  # noqa: FBT001
     return ring if ring_direction(ring) / s >= 0 else ring[::-1]
 
 
-def orient(polygon: Polygon, ccw: bool = True) -> Polygon:  # noqa: FBT001, FBT002
+def orient(
+    polygon: Polygon,
+    sign: float | None = 1.0,
+    *,
+    ccw: bool | None = None,
+) -> Polygon:
     """
-    Return a polygon with exteriors and interiors in the right orientation.
+    Return a polygon with the requested ring orientation.
 
-    if ccw is True than the exterior will be in counterclockwise orientation
-    and the interiors will be in clockwise orientation, or
-    the other way round when ccw is False.
+    For numeric signs, the exterior is clockwise if sign < 0.0 and
+    counterclockwise otherwise. True and False request counterclockwise
+    and clockwise exteriors, respectively. The ccw keyword overrides sign
+    when it is set to True or False. The sign and ccw cannot both be None.
+
+    Holes wind in the opposite direction. Rings with zero area keep their
+    point order.
     """
+    if ccw is None:
+        if sign is None:
+            msg = "sign and ccw cannot both be None"
+            raise TypeError(msg)
+        ccw = sign if isinstance(sign, bool) else not (sign < 0.0)
     shell = get_oriented_ring(polygon.exterior.coords, ccw)
     ccw = not ccw  # flip orientation for holes
     holes = [get_oriented_ring(ring.coords, ccw) for ring in polygon.interiors]
@@ -285,8 +304,35 @@ def _add_z(point: PointType, z: float) -> PointType:
     return (x, y, rest[0] if rest else z)
 
 
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def _accept_context(func: Callable[_P, _R]) -> Callable[_P, _R]:
+    """Accept the old context keyword for a factory's geometry argument."""
+
+    @wraps(func)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        if "context" in kwargs:
+            if args or "geometry" in kwargs:
+                name = wrapper.__name__
+                msg = f"{name}() got multiple values for argument 'geometry'"
+                raise TypeError(msg)
+            keywords = cast("dict[str, object]", kwargs)
+            keywords["geometry"] = keywords.pop("context")
+            warnings.warn(
+                "The 'context' keyword is deprecated. Use 'geometry' instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+@_accept_context
 def force_2d(
-    context: GeoType | GeoCollectionType,
+    geometry: GeoType | GeoCollectionType,
 ) -> Geometry | GeometryCollection:
     """
     Force the dimensionality of a geometry to 2D.
@@ -298,14 +344,14 @@ def force_2d(
     >>> force_2d(LineString([(0, 0, 0), (0, 1, 1), (1, 1, 2)]))
     LineString(((0, 0), (0, 1), (1, 1)))
     """
-    if (empty := _empty_geometry(context)) is not None:
+    if (empty := _empty_geometry(geometry)) is not None:
         return empty
-    geometry = mapping(context)
-    return shape(map_geo_interface(geometry, _drop_z))
+    return shape(map_geo_interface(mapping(geometry), _drop_z))
 
 
+@_accept_context
 def force_3d(
-    context: GeoType | GeoCollectionType,
+    geometry: GeoType | GeoCollectionType,
     z: float = 0,
 ) -> Geometry | GeometryCollection:
     """
@@ -324,10 +370,9 @@ def force_3d(
     >>> force_3d(LineString([(0, 0), (0, 1), (1, 1)]))
     LineString(((0, 0, 0), (0, 1, 0), (1, 1, 0)))
     """
-    if (empty := _empty_geometry(context)) is not None:
+    if (empty := _empty_geometry(geometry)) is not None:
         return empty
-    geometry = mapping(context)
-    return shape(map_geo_interface(geometry, partial(_add_z, z=z)))
+    return shape(map_geo_interface(mapping(geometry), partial(_add_z, z=z)))
 
 
 __all__ = [

@@ -18,6 +18,11 @@ pygeoif.geometry module
    :undoc-members:
    :show-inheritance:
 
+pygeoif.geometry.polygon module
+-------------------------------
+
+.. autofunction:: pygeoif.geometry.polygon.orient
+
 pygeoif.feature module
 ----------------------
 

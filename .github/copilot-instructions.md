@@ -11,7 +11,7 @@ It is based only on actual, observed patterns from the codebase — not invented
 ### Geometry Implementation
 
 - **Description**: Core geometry classes (Point, Polygon, etc.).
-- **Examples**: `pygeoif/geometry.py`, `pygeoif/feature.py`
+- **Examples**: `pygeoif/geometry/__init__.py`, `pygeoif/feature.py`
 - **Conventions**:
   - Inherit from `_Geometry` or `_MultiGeometry`.
   - Define `__slots__`.
@@ -89,7 +89,7 @@ It is based only on actual, observed patterns from the codebase — not invented
 
 To implement a new feature (e.g., a new Geometry type):
 
-1. **Implementation**: Add the class to `pygeoif/geometry.py` (or a new file if it's a major addition, but `geometry.py` is preferred for core types).
+1. **Implementation**: Add the class to `pygeoif/geometry/__init__.py` (or a new file if it's a major addition, but `geometry/__init__.py` is preferred for core types).
    - Inherit from `_Geometry`.
    - Implement required properties (`__geo_interface__`, `bounds`, `wkt`, etc.).
 2. **Types**: Add any new type aliases or interfaces to `pygeoif/types.py`.
@@ -116,7 +116,7 @@ To implement a new feature (e.g., a new Geometry type):
 
 **Copilot Response:**
 
-- `pygeoif/geometry.py`: Add `Circle` class inheriting from `_Geometry`.
+- `pygeoif/geometry/__init__.py`: Add `Circle` class inheriting from `_Geometry`.
   Implement `__geo_interface__` (approximated as Polygon or Point with properties?), `bounds`, `wkt`.
 - `pygeoif/types.py`: Add `CircleType` alias.
 - `pygeoif/hypothesis/strategies.py`: Add `circles()` strategy generating random center and radius.

@@ -102,7 +102,7 @@ FeatureCollection
 
 ## Key Features
 
-- Immutable geometry classes in [`pygeoif/geometry.py`](https://github.com/cleder/pygeoif/blob/develop/pygeoif/geometry.py).
+- Immutable geometry classes in [`pygeoif/geometry/__init__.py`](https://github.com/cleder/pygeoif/blob/develop/pygeoif/geometry/__init__.py).
 - Root-level convenience exports in [`pygeoif/__init__.py`](https://github.com/cleder/pygeoif/blob/develop/pygeoif/__init__.py).
 - GeoJSON-like interoperability via `__geo_interface__`, `shape()`, and `mapping()`.
 - WKT parsing and formatting through `from_wkt()` and `.wkt`.

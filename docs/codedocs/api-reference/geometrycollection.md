@@ -4,7 +4,7 @@ description: "Reference for pygeoif.GeometryCollection, the heterogeneous collec
 ---
 
 `GeometryCollection` stores many geometry values, including nested collections.
-It is defined in `pygeoif/geometry.py` and exported as `pygeoif.GeometryCollection`.
+It is defined in `pygeoif/geometry/__init__.py` and exported as `pygeoif.GeometryCollection`.
 
 ## Signature
 
