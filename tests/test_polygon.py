@@ -10,14 +10,18 @@ from pygeoif import geometry
 def test_coords() -> None:
     polygon = geometry.Polygon([(0, 0), (1, 1), (1, 0), (0, 0)])
 
-    assert polygon.coords == (((0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)),)
+    assert polygon.exterior.coords == ((0.0, 0.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0))
+    assert not polygon.interiors
 
 
 def test_coords_with_holes() -> None:
     e = [(0, 0), (0, 2), (2, 2), (2, 0), (0, 0)]
     i = [(1, 0), (0.5, 0.5), (1, 1), (1.5, 0.5), (1, 0)]
     polygon = geometry.Polygon(e, [i])
-    assert polygon.coords == (
+    assert (
+        polygon.exterior.coords,
+        tuple(ring.coords for ring in polygon.interiors),
+    ) == (
         ((0.0, 0.0), (0.0, 2.0), (2.0, 2.0), (2.0, 0.0), (0.0, 0.0)),
         (((1.0, 0.0), (0.5, 0.5), (1.0, 1.0), (1.5, 0.5), (1.0, 0.0)),),
     )
@@ -253,7 +257,8 @@ def test_from_linear_rings() -> None:
 def test_from_coordinates() -> None:
     polygon = geometry.Polygon([(0, 0, 0), (1, 1, 0), (1, 0, 0), (0, 0, 0)])
 
-    assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+    coordinates = (polygon.exterior.coords,)
+    assert geometry.Polygon.from_coordinates(coordinates) == polygon
 
 
 def test_from_coordinates_with_holes() -> None:
@@ -261,7 +266,11 @@ def test_from_coordinates_with_holes() -> None:
     i = [(1, 0), (0.5, 0.5), (1, 1), (1.5, 0.5), (1, 0)]
     polygon = geometry.Polygon(e, [i])
 
-    assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+    coordinates = (
+        polygon.exterior.coords,
+        tuple(ring.coords for ring in polygon.interiors),
+    )
+    assert geometry.Polygon.from_coordinates(coordinates) == polygon
 
 
 def test_from_coordinates_empty() -> None:

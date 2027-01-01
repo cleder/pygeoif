@@ -24,7 +24,6 @@ LineString(coordinates: LineType) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `tuple[Point, ...]` | Underlying point objects created from the coordinate sequence. |
 | `coords` | `LineType` | Deduplicated coordinate tuples in the same order. |
 | `is_empty` | `bool` | True when no valid points remain after normalization. |
 | `has_z` | `Optional[bool]` | Z-presence based on the first point, or `None` when empty. |
@@ -64,7 +63,7 @@ Building from `Point` objects:
 from pygeoif import LineString, Point
 
 line = LineString.from_points(Point(0, 0), Point(1, 1), Point(2, 1))
-print(tuple(p.wkt for p in line.geoms))
+print(tuple(Point(*coords).wkt for coords in line.coords))
 print(line.__geo_interface__)
 ```
 

@@ -68,7 +68,11 @@ def test_no_interiors(poly: geometry.Polygon) -> None:
 
 @given(polygons(srs=epsg4326))
 def test_from_coordinates(polygon: geometry.Polygon) -> None:
-    assert geometry.Polygon.from_coordinates(polygon.coords) == polygon
+    coordinates = (
+        polygon.exterior.coords,
+        tuple(ring.coords for ring in polygon.interiors),
+    )
+    assert geometry.Polygon.from_coordinates(coordinates) == polygon
 
 
 @given(polygons(srs=epsg4326), integers(min_value=3, max_value=6))

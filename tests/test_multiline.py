@@ -17,7 +17,7 @@ def test_len() -> None:
         ([(0, 0), (1, 1), (1, 2), (2, 2)], [[0.0, 0.0], [1.0, 2.0]]),
     )
 
-    assert len(lines) == 2
+    assert len(lines.geoms) == 2
 
 
 def test_geo_interface() -> None:
@@ -81,7 +81,7 @@ def test_unique() -> None:
         ([(0, 0), (1, 1), (1, 2), (2, 2)], [(0, 0), (1.0, 1.0), (1.0, 2.0), (2, 2)]),
         unique=True,
     )
-    assert len(lines) == 1
+    assert len(lines.geoms) == 1
 
 
 def test_repr_eval() -> None:

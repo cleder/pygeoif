@@ -26,8 +26,8 @@ Polygon(shell: LineType, holes: Optional[Sequence[LineType]] = None) -> None
 | Name | Type | Description |
 |---|---|---|
 | `exterior` | `LinearRing` | Exterior ring of the polygon. |
-| `interiors` | `Iterator[LinearRing]` | Interior rings yielded lazily. |
-| `coords` | `PolygonType` | Exterior ring, then optional interior ring tuple. |
+| `interiors` | `tuple[LinearRing, ...]` | Non-empty interior rings. |
+| `coords` | — | Raises `NotImplementedError`. |
 | `is_empty` | `bool` | True when the exterior ring is empty. |
 | `has_z` | `Optional[bool]` | Z-presence based on the exterior ring. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | XY extent of the exterior ring. |
@@ -69,7 +69,7 @@ print(polygon.wkt)
 
 ## Notes
 
-- `coords` is intentionally public even though Shapely does not expose polygon coordinates in the same way.
+- Read coordinates from `polygon.exterior.coords` and from each ring in `polygon.interiors`, as in Shapely.
 - Empty polygons can be constructed indirectly through `_from_dict()` when the incoming coordinates are empty.
 - The class does not validate topology such as ring overlap or self-intersection.
 

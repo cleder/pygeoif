@@ -23,13 +23,12 @@ MultiLineString(lines: Sequence[LineType], unique: bool = False) -> None
 
 | Name | Type | Description |
 |---|---|---|
-| `geoms` | `Iterator[LineString]` | Yields the member lines. |
+| `geoms` | `tuple[LineString, ...]` | Tuple of the member lines. |
 | `has_z` | `Optional[bool]` | True if any member line has Z values. |
 | `is_empty` | `bool` | True when there are no members. |
 | `bounds` | `tuple[float, float, float, float] \| tuple[()]` | Aggregate XY extent. |
 | `wkt` | `str` | WKT representation such as `MULTILINESTRING ((...),(...))`. |
 | `__geo_interface__` | `GeoInterface` | GeoJSON-like mapping for the collection. |
-| `__len__()` | `int` | Number of stored member lines. |
 
 ### Class Methods
 
@@ -45,7 +44,7 @@ Basic usage:
 from pygeoif import MultiLineString
 
 lines = MultiLineString([[(0, 0), (1, 1)], [(2, 2), (3, 2)]])
-print(len(lines))
+print(len(lines.geoms))
 print(lines.bounds)
 ```
 

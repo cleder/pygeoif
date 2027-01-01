@@ -99,8 +99,8 @@ def test_force_2d_polygon() -> None:
     internal = [(0.5, 0.5), (0.5, 1.5), (1.5, 1.5), (1.5, 0.5), (0.5, 0.5)]
     p = geometry.Polygon(external, [internal])
     p2d = factories.force_2d(p)
-    assert p2d.coords[0] == ((0, 0), (0, 2), (2, 2), (2, 0), (0, 0))
-    assert p2d.coords[1] == (
+    assert p2d.exterior.coords == ((0, 0), (0, 2), (2, 2), (2, 0), (0, 0))
+    assert tuple(ring.coords for ring in p2d.interiors) == (
         ((0.5, 0.5), (0.5, 1.5), (1.5, 1.5), (1.5, 0.5), (0.5, 0.5)),
     )
     assert not p2d.has_z
@@ -117,8 +117,8 @@ def test_force_2d_polygon() -> None:
 
     p = geometry.Polygon(external, [internal])
     p2d = factories.force_2d(p)
-    assert p2d.coords[0] == ((0, 0), (0, 2), (2, 2), (2, 0), (0, 0))
-    assert p2d.coords[1] == (
+    assert p2d.exterior.coords == ((0, 0), (0, 2), (2, 2), (2, 0), (0, 0))
+    assert tuple(ring.coords for ring in p2d.interiors) == (
         ((0.5, 0.5), (0.5, 1.5), (1.5, 1.5), (1.5, 0.5), (0.5, 0.5)),
     )
     assert not p2d.has_z

@@ -23,7 +23,6 @@ import warnings
 from collections.abc import Callable
 from collections.abc import Hashable
 from collections.abc import Iterable
-from collections.abc import Iterator
 from collections.abc import Sequence
 from types import EllipsisType
 from typing import Any
@@ -78,7 +77,7 @@ def _unique_by(geoms: Iterable[_G], key: Callable[[_G], Hashable]) -> Iterable[_
 
 
 def _polygon_key(polygon: "Polygon") -> Hashable:
-    # not Polygon.coords, which tells empty holes apart from no holes
+    # Use the visible rings so empty holes do not affect deduplication.
     rings = (polygon.exterior, *polygon.interiors)
     return tuple(ring.coords for ring in rings)
 
@@ -418,12 +417,6 @@ class LineString(_Geometry):
 
     A LineString has non-zero length and zero area. It may approximate a curve
     and need not be straight. Unlike a LinearRing, a LineString is not closed.
-
-    Attributes
-    ----------
-    geoms : sequence
-        A sequence of Points
-
     """
 
     def __init__(self, coordinates: LineInputType) -> None:
@@ -447,11 +440,6 @@ class LineString(_Geometry):
     def __repr__(self) -> str:
         """Return the representation."""
         return f"{self.geom_type}({self.coords})"
-
-    @property
-    def geoms(self) -> tuple[Point, ...]:
-        """Return the underlying geometries."""
-        return cast("tuple[Point, ...]", self._geoms)
 
     @property
     def coords(self) -> LineType:
@@ -592,8 +580,8 @@ class Polygon(_Geometry):
     ----------
     exterior : LinearRing
         The ring which bounds the positive space of the polygon.
-    interiors : sequence
-        A sequence of rings which bound all existing holes.
+    interiors : tuple
+        The non-empty rings which bound the holes.
 
     """
 
@@ -635,9 +623,9 @@ class Polygon(_Geometry):
         return cast("LinearRing", self._geoms[0])
 
     @property
-    def interiors(self) -> Iterator[LinearRing]:
-        """Interiors (Holes) of the polygon."""
-        yield from (interior for interior in self._geoms[1] if interior)
+    def interiors(self) -> tuple[LinearRing, ...]:
+        """Return the non-empty interior rings."""
+        return tuple(interior for interior in self._geoms[1] if interior)
 
     @property
     @override
@@ -650,16 +638,14 @@ class Polygon(_Geometry):
         return self.exterior.is_empty
 
     @property
-    def coords(self) -> PolygonType:
-        """
-        Return Coordinates of the Polygon.
-
-        Note that this is not implemented in Shapely.
-        """
-        return self._coords
+    def coords(self) -> NoReturn:
+        """Raise NotImplementedError. Read coordinates from the rings instead."""
+        msg = "Component rings have coordinate sequences, but the polygon does not"
+        raise NotImplementedError(msg)
 
     @property
     def _coords(self) -> PolygonType:
+        # Keep the constructor form in repr when only empty holes were supplied.
         if self._geoms[1]:
             return cast(
                 "PolygonType",
@@ -774,9 +760,9 @@ class _MultiGeometry(_Geometry):
         )
 
     @property
-    def geoms(self) -> Iterator[_Geometry]:
-        """Iterate over the geometries."""
-        yield from self._geoms
+    def geoms(self) -> tuple[_Geometry, ...]:
+        """Return the non-empty member geometries."""
+        return cast("tuple[_Geometry, ...]", self._geoms)
 
     @property
     @override
@@ -804,8 +790,8 @@ class MultiPoint(_MultiGeometry):
 
     Attributes
     ----------
-    geoms : sequence
-        A sequence of Points
+    geoms : tuple
+        A tuple of Points
 
     """
 
@@ -837,10 +823,6 @@ class MultiPoint(_MultiGeometry):
             geoms = _unique_by(geoms, lambda point: point.coords)
         self._set_members(geoms)
 
-    def __len__(self) -> int:
-        """Return the number of points in this MultiPoint."""
-        return len(self._geoms)
-
     def __repr__(self) -> str:
         """Return the representation."""
         coordinates = tuple(c for geom in self.geoms for c in geom.coords)
@@ -848,9 +830,9 @@ class MultiPoint(_MultiGeometry):
 
     @property
     @override
-    def geoms(self) -> Iterator[Point]:
-        """Iterate over the points."""
-        yield from (cast("Point", p) for p in super().geoms)
+    def geoms(self) -> tuple[Point, ...]:
+        """Return the member points."""
+        return cast("tuple[Point, ...]", super().geoms)
 
     @property
     @override
@@ -898,8 +880,8 @@ class MultiLineString(_MultiGeometry):
 
     Attributes
     ----------
-    geoms : sequence
-        A sequence of LineStrings
+    geoms : tuple
+        A tuple of LineStrings
 
     """
 
@@ -927,19 +909,15 @@ class MultiLineString(_MultiGeometry):
             geoms = _unique_by(geoms, lambda line: line.coords)
         self._set_members(geoms)
 
-    def __len__(self) -> int:
-        """Return the number of lines in the collection."""
-        return len(self._geoms)
-
     def __repr__(self) -> str:
         """Return the representation."""
         return f"{self.geom_type}({tuple(geom.coords for geom in self.geoms)})"
 
     @property
     @override
-    def geoms(self) -> Iterator[LineString]:
-        """Iterate over the points."""
-        yield from (cast("LineString", line) for line in super().geoms)
+    def geoms(self) -> tuple[LineString, ...]:
+        """Return the member lines."""
+        return cast("tuple[LineString, ...]", super().geoms)
 
     @property
     @override
@@ -988,8 +966,8 @@ class MultiPolygon(_MultiGeometry):
 
     Attributes
     ----------
-    geoms : sequence
-        A sequence of `Polygon` instances
+    geoms : tuple
+        A tuple of `Polygon` instances
 
     """
 
@@ -1036,10 +1014,6 @@ class MultiPolygon(_MultiGeometry):
             geoms = _unique_by(geoms, _polygon_key)
         self._set_members(geoms)
 
-    def __len__(self) -> int:
-        """Return the number of polygons in the collection."""
-        return len(self._geoms)
-
     def __repr__(self) -> str:
         """Return the representation."""
         coords = tuple(poly._coords for poly in self.geoms)  # noqa: SLF001
@@ -1047,9 +1021,9 @@ class MultiPolygon(_MultiGeometry):
 
     @property
     @override
-    def geoms(self) -> Iterator[Polygon]:
-        """Iterate over the points."""
-        yield from (cast("Polygon", p) for p in super().geoms)
+    def geoms(self) -> tuple[Polygon, ...]:
+        """Return the member polygons."""
+        return cast("tuple[Polygon, ...]", super().geoms)
 
     @property
     @override
@@ -1104,8 +1078,8 @@ class GeometryCollection(_MultiGeometry):
 
     Attributes:
     ----------
-    geoms : sequence
-        A sequence of geometry instances
+    geoms : tuple
+        A tuple of geometry instances
 
     Please note:
     GEOMETRYCOLLECTION isn't supported by the Shapefile format. And this sub-
@@ -1166,17 +1140,6 @@ class GeometryCollection(_MultiGeometry):
             first=self.__geo_interface__,
             second=cast("GeoCollectionInterface", other_geo),
         )
-
-    def __len__(self) -> int:
-        """
-        Length of the collection.
-
-        Returns
-        -------
-            int: Number of geometries in the collection.
-
-        """
-        return len(self._geoms)
 
     def __repr__(self) -> str:
         """Return the representation."""

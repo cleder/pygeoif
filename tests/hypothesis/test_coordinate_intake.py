@@ -239,7 +239,7 @@ def test_unique_points_compare_the_built_points(points) -> None:
     unique = geometry.MultiPoint(points, unique=True)
 
     expected = [c for c in _without_repeats(built) if c]
-    assert len(unique) == len(expected)
+    assert len(unique.geoms) == len(expected)
     assert [p.coords for p in unique.geoms] == expected
 
 
@@ -249,7 +249,7 @@ def test_empty_points_are_not_members(points) -> None:
 
     multi = geometry.MultiPoint(points)
 
-    assert len(multi) == len(built)
+    assert len(multi.geoms) == len(built)
     assert [p.coords for p in multi.geoms] == built
 
 
@@ -260,7 +260,7 @@ def test_unique_lines_compare_the_built_lines(lines) -> None:
     unique = geometry.MultiLineString(lines, unique=True)
 
     expected = [c for c in _without_repeats(built) if c]
-    assert len(unique) == len(expected)
+    assert len(unique.geoms) == len(expected)
     assert [line.coords for line in unique.geoms] == expected
 
 
@@ -270,7 +270,7 @@ def test_empty_lines_are_not_members(lines) -> None:
 
     multi = geometry.MultiLineString(lines)
 
-    assert len(multi) == len(built)
+    assert len(multi.geoms) == len(built)
     assert [line.coords for line in multi.geoms] == built
 
 
@@ -284,7 +284,7 @@ def test_unique_polygons_compare_the_built_polygons(polygons) -> None:
     unique = geometry.MultiPolygon(polygons, unique=True)
 
     expected = [c for c in _without_repeats(built) if c]
-    assert len(unique) == len(expected)
+    assert len(unique.geoms) == len(expected)
     assert [p.__geo_interface__["coordinates"] for p in unique.geoms] == expected
 
 
@@ -298,7 +298,7 @@ def test_empty_polygons_are_not_members(polygons) -> None:
 
     multi = geometry.MultiPolygon(polygons)
 
-    assert len(multi) == len(built)
+    assert len(multi.geoms) == len(built)
     assert [p.__geo_interface__["coordinates"] for p in multi.geoms] == built
 
 

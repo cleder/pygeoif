@@ -18,7 +18,7 @@ geometry = from_wkt(
 )
 
 print(type(geometry).__name__)
-print(len(tuple(geometry.geoms)))
+print(len(geometry.geoms))
 ```
 
 </Step>
