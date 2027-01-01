@@ -34,8 +34,6 @@ from pygeoif.geometry import MultiPolygon
 from pygeoif.geometry import Point
 from pygeoif.geometry import Polygon
 from pygeoif.types import LineType
-from pygeoif.types import Point2D
-from pygeoif.types import Point3D
 from pygeoif.types import PointType
 
 __all__ = [
@@ -142,88 +140,22 @@ epsg4326 = Srs(
 )
 
 
-@st.composite
-def _point_coords_2d(
-    draw: st.DrawFn,
-    *,
-    srs: Srs | None = None,
-) -> Point2D:
-    """
-    Generate 2D points using the given draw function.
-
-    Args:
-    ----
-        draw: The draw function used to generate the points.
-        srs: Optional spatial reference system (Srs) object.
-
-    Returns:
-    -------
-        A tuple of longitude and latitude values.
-
-    """
-    longitudes = coordinate()
-    latitudes = coordinate()
-    if srs:
-        longitudes = srs.longitudes()
-        latitudes = srs.latitudes()
-    return draw(st.tuples(longitudes, latitudes))
-
-
-@st.composite
-def _point_coords_3d(
-    draw: st.DrawFn,
-    *,
-    srs: Srs | None = None,
-) -> Point3D:
-    """
-    Generate 3D points using the given draw function.
-
-    Args:
-    ----
-        draw: The draw function used to generate the points.
-        srs: Optional spatial reference system (Srs) object.
-
-    Returns:
-    -------
-        A tuple of longitude, latitude and elevation values.
-
-    """
-    longitudes = coordinate()
-    latitudes = coordinate()
-    elevations = coordinate()
-    if srs:
-        longitudes = srs.longitudes()
-        latitudes = srs.latitudes()
-        elevations = srs.elevations()
-    return draw(st.tuples(longitudes, latitudes, elevations))
-
-
-@st.composite
 def point_coords(
-    draw: st.DrawFn,
     *,
     srs: Srs | None = None,
     has_z: bool | None = None,
-) -> PointType:
-    """
-    Generate a random point in either 2D or 3D space.
-
-    Args:
-    ----
-        draw: The draw function from the hypothesis library.
-        srs: An optional parameter specifying the spatial reference system.
-        has_z: An optional parameter specifying whether to generate 2D or 3D points.
-
-    Returns:
-    -------
-        A tuple representing the point in either 2D or 3D space.
-
-    """
-    if has_z is True:
-        return draw(_point_coords_3d(srs=srs))
+) -> st.SearchStrategy[PointType]:
+    """Build a strategy for point coordinates in the requested dimensions and SRS."""
+    longitudes = coordinate() if srs is None else srs.longitudes()
+    latitudes = coordinate() if srs is None else srs.latitudes()
     if has_z is False:
-        return draw(_point_coords_2d(srs=srs))
-    return draw(st.one_of(_point_coords_2d(srs=srs), _point_coords_3d(srs=srs)))
+        return st.tuples(longitudes, latitudes)
+
+    elevations = coordinate() if srs is None else srs.elevations()
+    points_3d = st.tuples(longitudes, latitudes, elevations)
+    if has_z is True:
+        return points_3d
+    return st.one_of(st.tuples(longitudes, latitudes), points_3d)
 
 
 @st.composite
