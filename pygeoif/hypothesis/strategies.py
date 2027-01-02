@@ -182,6 +182,13 @@ def points(
     return Point(*draw(point_coords(srs=srs, has_z=has_z)))
 
 
+def _resolve_has_z(draw: st.DrawFn, has_z: bool | None) -> bool:  # noqa: FBT001
+    """Resolve an optional Z-dimension flag to a concrete boolean."""
+    if has_z is None:
+        return draw(st.booleans())
+    return has_z
+
+
 @st.composite
 def line_coords(  # noqa: PLR0913
     draw: st.DrawFn,
@@ -209,8 +216,7 @@ def line_coords(  # noqa: PLR0913
         A list of point coordinates representing the line in either 2D or 3D space.
 
     """
-    if has_z is None:
-        has_z = draw(st.booleans())
+    has_z = _resolve_has_z(draw, has_z)
     return cast(
         "LineType",
         draw(
@@ -344,8 +350,7 @@ def polygons(  # noqa: PLR0913
         ValueError: If max_points is specified and is less than 4.
 
     """
-    if has_z is None:
-        has_z = draw(st.booleans())
+    has_z = _resolve_has_z(draw, has_z)
     if max_points is not None and max_points < 4:  # noqa: PLR2004
         raise ValueError("max_points must be greater than 3")  # noqa: TRY003,EM101
     return Polygon(
@@ -400,14 +405,13 @@ def multi_points(
      MultiPoint: The generated MultiPoint geometry object.
 
     """
-    if has_z is None:
-        has_z = draw(st.booleans())
     return MultiPoint(
         draw(
-            st.lists(
-                point_coords(srs=srs, has_z=has_z),
-                min_size=min_points,
-                max_size=max_points,
+            line_coords(
+                min_points=min_points,
+                max_points=max_points,
+                srs=srs,
+                has_z=has_z,
                 unique=True,
             ),
         ),
@@ -441,8 +445,7 @@ def multi_line_strings(  # noqa: PLR0913
         MultiLineString: The generated MultiLineString object.
 
     """
-    if has_z is None:
-        has_z = draw(st.booleans())
+    has_z = _resolve_has_z(draw, has_z)
     return MultiLineString(
         draw(
             st.lists(
@@ -491,8 +494,7 @@ def multi_polygons(  # noqa: PLR0913
         MultiPolygon: The generated MultiPolygon object.
 
     """
-    if has_z is None:
-        has_z = draw(st.booleans())
+    has_z = _resolve_has_z(draw, has_z)
     return MultiPolygon.from_polygons(
         *draw(
             st.lists(
@@ -545,8 +547,7 @@ def geometry_collections(  # noqa: PLR0913
            Polygon, MultiPoint, MultiLineString, MultiPolygon, GeometryCollection.
 
     """
-    if has_z is None:
-        has_z = draw(st.booleans())
+    has_z = _resolve_has_z(draw, has_z)
     return GeometryCollection(
         draw(
             st.lists(

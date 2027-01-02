@@ -73,3 +73,28 @@ def test_line_reuses_axis_strategies(has_z: bool, data: st.DataObject) -> None:
         assert len(vertex) == (3 if has_z else 2)
         for value, (minimum, maximum) in zip(vertex, bounds, strict=False):
             assert minimum <= value <= maximum
+
+
+@pytest.mark.parametrize("has_z", [False, True, None])
+@given(data=st.data())
+def test_multi_points_generates_distinct_bounded_coords(
+    has_z: bool | None,
+    data: st.DataObject,
+) -> None:
+    """Generate distinct bounded points with a single coordinate dimension."""
+    multipoint = data.draw(
+        strategies.multi_points(min_points=4, max_points=4, srs=SRS, has_z=has_z),
+    )
+
+    coords = [point.coords[0] for point in multipoint.geoms]
+    assert len(coords) == 4
+    assert len(set(coords)) == 4
+    dimensions = {len(coord) for coord in coords}
+    if has_z is None:
+        assert dimensions in ({2}, {3})
+    else:
+        assert dimensions == {3 if has_z else 2}
+    bounds = ((-30.0, 40.0), (10.0, 20.0), (-50.0, 60.0))
+    for coord in coords:
+        for value, (minimum, maximum) in zip(coord, bounds, strict=False):
+            assert minimum <= value <= maximum
